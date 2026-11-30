@@ -119,10 +119,12 @@ async function run() {
 
   // Font check: every fontFace goes through CANVA_FONT_MAP, so the slide XML
   // must contain the MAPPED names — and must NOT contain the unmapped ones.
-  for (const fontName of ['Fredoka', 'Lilita One', 'Poppins', 'Open Sans', 'Great Vibes']) {
+  // Grand Hotel is verified: the Canva original itself embeds
+  // GrandHotel-Regular in its PDF export (design DAHU6ZmsMsk).
+  for (const fontName of ['Fredoka', 'Lilita One', 'Poppins', 'Open Sans', 'Grand Hotel']) {
     assert.ok(slideXml.includes(fontName), `Font "${fontName}" must be present in slide1.xml`);
   }
-  for (const oldName of ['Arimo', 'Grand Hotel']) {
+  for (const oldName of ['Arimo', 'Great Vibes']) {
     assert.ok(!slideXml.includes(oldName), `Unmapped font "${oldName}" must NOT appear in slide1.xml`);
   }
 
@@ -140,8 +142,8 @@ async function run() {
   // Underline check
   assert.ok(slideXml.includes('u="sng"'), 'Single underline (u="sng") must be present on session type / topic lines');
 
-  // Media layers check (bg, qr, logo)
-  assert.ok(mediaFiles.length >= 3, `Expected >= 3 embedded media files (bg, qr, logo), got ${mediaFiles.length}`);
+  // Media layers check (bg, qr, logo, table silk panel)
+  assert.ok(mediaFiles.length >= 4, `Expected >= 4 embedded media files (bg, qr, logo, panel), got ${mediaFiles.length}`);
 
   // Real editable text check
   assert.ok(slideXml.includes('Gastrointestinal Tract'), 'Module title must be editable text');

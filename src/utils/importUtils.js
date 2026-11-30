@@ -17,12 +17,12 @@
  */
 
 export const KNOWN_SUBJECT_COLORS = {
-  'anatomy': '#a01040',
-  'histology': '#f0b0d0',
-  'physiology': '#90f0e0',
-  'biochemistry': '#c0f080',
-  'communication': '#f0e0a0',
-  'radiology': '#d0c0f0'
+  'anatomy': '#aa0c3b',
+  'histology': '#ffc5e1',
+  'physiology': '#9cffe4',
+  'biochemistry': '#c1ff72',
+  'communication': '#e0c274',
+  'radiology': '#86df74'
 };
 
 export const NEUTRAL_SUBJECT_COLOR = '#d9d9d9';

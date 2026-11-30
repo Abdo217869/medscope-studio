@@ -231,7 +231,7 @@ async function runPhase7bTests() {
 
     // Assertions
     assert.strictEqual(styles.termLabel?.fontFamily, 'Poppins', 'Term label must use Poppins');
-    assert.strictEqual(styles.termLabel?.fontSize, '41px', 'Term label size must be 41px');
+    assert.strictEqual(styles.termLabel?.fontSize, '39px', 'Term label size must be 39px');
     assert.strictEqual(styles.termLabel?.fontWeight, '700', 'Term label weight must be 700');
 
     assert.strictEqual(styles.moduleTitle?.fontFamily, 'Poppins', 'Module title must use Poppins');
@@ -242,28 +242,28 @@ async function runPhase7bTests() {
     assert.strictEqual(styles.footerText?.fontFamily, 'Grand Hotel', 'Footer text must use Grand Hotel');
 
     assert.strictEqual(styles.headerLabels?.fontFamily, 'Lilita One', 'Header labels must use Lilita One');
-    assert.strictEqual(styles.headerLabels?.fontSize, '70px', 'Header labels size must be 70px');
+    assert.strictEqual(styles.headerLabels?.fontSize, '66px', 'Header labels size must be 66px');
 
     assert.strictEqual(styles.dayText?.fontFamily, 'Lilita One', 'Day text must use Lilita One');
     assert.strictEqual(styles.dayDate?.fontFamily, 'Lilita One', 'Day date must use Lilita One');
-    assert.strictEqual(styles.timeText?.fontFamily, 'Lilita One', 'Time text must use Lilita One');
+    assert.strictEqual(styles.timeText?.fontFamily, 'Fredoka', 'Time text must use Fredoka');
 
     assert.strictEqual(styles.sessionType?.fontFamily, 'Fredoka', 'Session type must use Fredoka');
-    assert.strictEqual(styles.sessionType?.fontSize, '41px', 'Session type size must be 41px');
+    assert.strictEqual(styles.sessionType?.fontSize, '39px', 'Session type size must be 39px');
     assert.strictEqual(styles.sessionType?.fontWeight, '600', 'Session type weight must be 600');
     assert.ok(styles.sessionType?.textDecorationLine.includes('underline'), 'Session type must be underlined');
 
     assert.strictEqual(styles.sessionSubject?.fontFamily, 'Fredoka', 'Session subject must use Fredoka');
-    assert.strictEqual(styles.sessionSubject?.fontSize, '41px', 'Session subject size must be 41px');
+    assert.strictEqual(styles.sessionSubject?.fontSize, '39px', 'Session subject size must be 39px');
     assert.strictEqual(styles.sessionSubject?.fontWeight, '600', 'Session subject weight must be 600');
     assert.ok(!styles.sessionSubject?.textDecorationLine.includes('underline') || styles.sessionSubject?.textDecorationLine === 'none', 'Session subject must not be underlined');
 
-    assert.strictEqual(styles.topicLine?.fontFamily, 'Arimo', 'Topic line must use Arimo');
-    assert.strictEqual(styles.topicLine?.fontWeight, '700', 'Topic line weight must be 700');
+    assert.strictEqual(styles.topicLine?.fontFamily, 'Fredoka', 'Topic line must use Fredoka');
+    assert.strictEqual(styles.topicLine?.fontWeight, '600', 'Topic line weight must be 600');
     assert.ok(styles.topicLine?.textDecorationLine.includes('underline'), 'Topic line must be underlined');
 
     assert.strictEqual(styles.placeText?.fontFamily, 'Fredoka', 'Place text must use Fredoka');
-    assert.strictEqual(styles.placeText?.fontSize, '53px', 'Place text size must be 53px');
+    assert.strictEqual(styles.placeText?.fontSize, '50px', 'Place text size must be 50px');
     assert.strictEqual(styles.placeText?.fontWeight, '600', 'Place text weight must be 600');
 
     console.log('✓ All role typography styles matched Canva design specifications perfectly!');

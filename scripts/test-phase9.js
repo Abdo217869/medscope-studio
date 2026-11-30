@@ -74,7 +74,7 @@ async function runTests() {
 
   const radiologySub = normalizedProject.subjects.find(s => s.name.toLowerCase() === 'radiology');
   assert.ok(radiologySub, 'Radiology subject must exist');
-  assert.strictEqual(radiologySub.color, '#d0c0f0', 'RADIOLOGY must receive standard Radiology color #d0c0f0');
+  assert.strictEqual(radiologySub.color, '#86df74', 'RADIOLOGY must receive standard Radiology color #86df74');
 
   const unknownSub = normalizedProject.subjects.find(s => s.name.toLowerCase() === 'unknown subject');
   assert.ok(unknownSub, 'Unknown subject must exist with cleaned name');
