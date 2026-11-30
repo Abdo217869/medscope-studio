@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'preact/hooks';
 import {
   Search,
   Upload,
@@ -49,6 +49,20 @@ export function CommandBar({
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isOpen]);
+
+  // Escape closes the palette even when the input is not focused
+  // (the input-only handler below misses Esc pressed before the 50ms
+  // focus timer fires, or after the user clicks elsewhere in the modal —
+  // and the overlay then blocks the whole app).
+  // useLayoutEffect, not useEffect: the listener must exist in the same
+  // commit that mounts the overlay — a plain effect runs after paint, so
+  // an Escape pressed within ~1 frame of Ctrl+K was swallowed.
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   // Build the complete list of available commands
   const allCommands = useMemo(() => {

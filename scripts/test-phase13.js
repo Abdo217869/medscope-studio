@@ -6,7 +6,14 @@ import JSZip from 'jszip';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('D:/Medscope Site/node_modules/playwright-core');
+// playwright-core: prefer the repo's own devDependency; fall back to the
+// author's Windows install path (kept so the suite still runs on that PC).
+let chromium;
+try {
+  ({ chromium } = require('playwright-core'));
+} catch (e) {
+  ({ chromium } = require('D:/Medscope Site/node_modules/playwright-core'));
+}
 
 import {
   parsePageRange,
@@ -79,7 +86,7 @@ async function ensurePreviewServer() {
   if (isRunning) return null;
 
   console.log('Starting preview server on port 4173...');
-  const proc = spawn('npm.cmd', ['run', 'preview', '--', '--port', '4173'], {
+  const proc = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'preview', '--', '--port', '4173'], {
     shell: true,
     stdio: 'ignore'
   });

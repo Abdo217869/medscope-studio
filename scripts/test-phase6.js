@@ -1,7 +1,14 @@
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const assert = require('assert');
-const { chromium } = require('D:/Medscope Site/node_modules/playwright-core');
+// playwright-core: prefer the repo's own devDependency; fall back to the
+// author's Windows install path (kept so the suite still runs on that PC).
+let chromium;
+try {
+  ({ chromium } = require('playwright-core'));
+} catch (e) {
+  ({ chromium } = require('D:/Medscope Site/node_modules/playwright-core'));
+}
 
 import { DEFAULT_SCHEDULE, GIT_SCHEDULE, DEFAULT_THEME } from '../src/constants.js';
 import { validate } from '../src/utils/validatorEngine.js';

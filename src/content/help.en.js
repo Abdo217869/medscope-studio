@@ -9,7 +9,7 @@ export const HELP_EN = {
   },
   week: {
     title: "Week",
-    desc: "The calendar cycle number of the university term. Each week maps to one printed page per section."
+    desc: "The calendar cycle number of the university term. Each week maps to one printed page per section. The 'Today' button next to the week selector jumps straight to the week containing today (it is disabled when today falls outside this module's weeks). Ctrl+ArrowLeft / Ctrl+ArrowRight also moves a week at a time."
   },
   scope: {
     title: "Scope Targeting",
@@ -30,6 +30,10 @@ export const HELP_EN = {
   export_preflight: {
     title: "Export Audit Check",
     desc: "Before generating PDFs, the Export dialog automatically checks for critical schedule collisions (time overlaps, missing times or places, and weekday dates). If everything is clean, it reports 'Everything looks fine'. You can always proceed to export."
+  },
+  ahmed_hussein_review: {
+    title: "Anti-Ahmed Hussein OCD Review",
+    desc: "In the Export dialog, the 'Anti-Ahmed Hussein OCD' button checks letters and formatting the export audit does not catch: small first letters, ALL CAPS lines, double spaces, inconsistent spellings of the same place or subject, trailing counters in subjects, and leftover '(Discipline)' labels in topics. It only suggests — nothing changes until you press Apply on a suggestion. 'Apply all safe fixes' only applies spacing and first-letter case fixes. Ignored items are remembered for this project, and 'Undo last fix' reverts the last applied fix."
   },
   export_scope: {
     title: "Export Scope",
@@ -74,6 +78,10 @@ export const HELP_EN = {
   undo_redo: {
     title: "Undo / Redo",
     desc: "Quickly revert or reapply changes to project data, styling, and imports. Use keyboard shortcuts Ctrl+Z (Undo) and Ctrl+Y / Ctrl+Shift+Z (Redo)."
+  },
+  keyboard_shortcuts: {
+    title: "Keyboard Shortcuts",
+    desc: "Ctrl+K opens the command palette. Alt+E opens Export. Alt+V toggles the current page's verification mark. Ctrl+ArrowLeft / Ctrl+ArrowRight moves to the previous / next week. Shortcuts are ignored while you are typing in a field or when a dialog is open."
   },
   print_mode: {
     title: "Browser Print Mode Steps",

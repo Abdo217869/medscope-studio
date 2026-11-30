@@ -48,7 +48,9 @@ export function HeaderBar({
   isPageVerified = false,
   onToggleVerification,
   onOpenCommandBar,
-  onGoHome
+  onGoHome,
+  todayWeekNum = null,
+  onJumpToToday
 }) {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef(null);
@@ -147,6 +149,21 @@ export function HeaderBar({
               ))}
             </select>
           </div>
+        )}
+
+        {/* Jump to the week containing today (disabled when today is
+            outside this module's weeks, or already on it) */}
+        {weeks.length > 1 && (
+          <button
+            type="button"
+            data-testid="today-jump-btn"
+            onClick={() => onJumpToToday && onJumpToToday()}
+            disabled={todayWeekNum === null || todayWeekNum === selectedWeekNum}
+            title={todayWeekNum === null ? "Today is outside this module's weeks" : todayWeekNum === selectedWeekNum ? 'Already viewing this week' : `Jump to Week ${todayWeekNum} (today)`}
+            className="px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.04] text-[#9c9c9d] hover:text-white hover:bg-white/[0.08] text-xs font-medium transition disabled:opacity-40 disabled:cursor-default"
+          >
+            Today
+          </button>
         )}
 
         {/* Verification Mark Toggle */}

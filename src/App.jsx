@@ -20,6 +20,8 @@ import { TourGuide } from './components/TourGuide';
 import { AuroraBackground } from './components/AuroraBackground';
 import { CommandBar } from './components/CommandBar';
 import { validate } from './utils/validatorEngine';
+import { getWeekCalendarDates } from './utils/dataUtils';
+import { applyTextFix, applyTextFixes } from './utils/textReview';
 import { needsSectionMigration, migrateSectionModel } from './utils/sectionUtils';
 import {
   getProjects,
@@ -241,6 +243,44 @@ export function App() {
     });
   };
 
+  // One-step undo for Anti-Ahmed Hussein OCD review fixes. The theme undo
+  // stack does not cover schedule edits, so review fixes keep a single
+  // snapshot backup — the same pattern as the import undo below.
+  const [reviewUndoBackup, setReviewUndoBackup] = useState(null);
+
+  const handleApplyTextReviewFix = (fix) => {
+    if (!fix) return;
+    setReviewUndoBackup(schedule);
+    setSchedule(prev => applyTextFix(prev, fix));
+    addToast({
+      type: 'success',
+      title: 'Fix Applied',
+      message: 'Review suggestion applied. Use "Undo last fix" in the Export modal to revert it.'
+    });
+  };
+
+  const handleApplyAllTextReviewFixes = (fixes) => {
+    if (!fixes || fixes.length === 0) return;
+    setReviewUndoBackup(schedule);
+    setSchedule(prev => applyTextFixes(prev, fixes));
+    addToast({
+      type: 'success',
+      title: 'Safe Fixes Applied',
+      message: `Applied ${fixes.length} safe fix${fixes.length === 1 ? '' : 'es'}. Use "Undo last fix" in the Export modal to revert.`
+    });
+  };
+
+  const handleUndoTextReviewFix = () => {
+    if (!reviewUndoBackup) return;
+    setSchedule(reviewUndoBackup);
+    setReviewUndoBackup(null);
+    addToast({
+      type: 'info',
+      title: 'Undo Applied',
+      message: 'Reverted the last review fix.'
+    });
+  };
+
   const handleJumpToIssue = (issue) => {
     if (isMobile) {
       setMobileTab('data');
@@ -305,6 +345,7 @@ export function App() {
     if (targetId === activeProjectId) return;
 
     // 1. Autosave current project before switching
+  setReviewUndoBackup(null);
     const currentProj = projects.find(p => p.id === activeProjectId) || getActiveProject();
     if (currentProj) {
       saveProject({
@@ -364,6 +405,7 @@ export function App() {
     }
 
     // 2. Create new project in library
+    setReviewUndoBackup(null);
     const schedToCreate = customSchedule || DEFAULT_SCHEDULE;
     const finalSched = needsSectionMigration(schedToCreate) ? migrateSectionModel(schedToCreate) : schedToCreate;
     const newProj = createProject({
@@ -432,6 +474,20 @@ export function App() {
   };
 
   // Verification mark status & toggle handler
+  // Which week contains today (null when today is outside the module's weeks).
+  // Recomputed when the schedule changes; the day only rolls over on reload,
+  // which is fine for a timetable app.
+  const todayWeekNum = useMemo(() => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    for (const w of schedule?.weeks || []) {
+      try {
+        if (getWeekCalendarDates(schedule?.module, w).includes(today)) return w.n;
+      } catch (e) { /* a malformed week just doesn't match */ }
+    }
+    return null;
+  }, [schedule?.weeks, schedule?.module]);
+
   const isCurrentPageVerified = !!(schedule?.verifications?.[`${selectedWeekNum}_${selectedSectionId}`]);
 
   const handleToggleVerification = () => {
@@ -455,6 +511,19 @@ export function App() {
       }
       return { ...prev, verifications };
     });
+  };
+
+  // Mark every page key in the given list as verified (used by the Export
+  // modal's "verify all in scope" button). Verifying is a trust action, so
+  // the modal asks for confirmation first; this just applies the decision.
+  const handleVerifyAllPages = (pageKeys) => {
+    if (!Array.isArray(pageKeys) || pageKeys.length === 0) return;
+    setSchedule(prev => {
+      const verifications = { ...(prev.verifications || {}) };
+      pageKeys.forEach(k => { verifications[k] = true; });
+      return { ...prev, verifications };
+    });
+    addToast({ type: 'success', title: 'Pages Verified', message: `Marked ${pageKeys.length} page(s) as verified against source.` });
   };
 
   const handleUndo = () => {
@@ -505,6 +574,37 @@ export function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // Navigation & action shortcuts: Alt+E opens Export, Alt+V toggles the
+  // current page's verification mark, Ctrl/Cmd+ArrowLeft/Right moves a week.
+  // Skipped while typing or when any modal/drawer is open, so the keys never
+  // fight the UI underneath. (Alt+arrows are deliberately NOT used: browsers
+  // reserve them for Back/Forward history.)
+  const anyOverlayOpen = isExportModalOpen || isImportOpen || isSetupOpen || isProjectsOpen || isCommandBarOpen || isHelpOpen;
+  const weeksCount = schedule?.weeks?.length || 0;
+  useEffect(() => {
+    const handleShortcuts = (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable)) {
+        return;
+      }
+      if (anyOverlayOpen) return;
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setIsExportModalOpen(true);
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        handleToggleVerification();
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setSelectedWeekNum((prev) => Math.max(1, prev - 1));
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        setSelectedWeekNum((prev) => Math.min(Math.max(1, weeksCount), prev + 1));
+      }
+    };
+    window.addEventListener('keydown', handleShortcuts);
+    return () => window.removeEventListener('keydown', handleShortcuts);
+  }, [anyOverlayOpen, weeksCount, selectedWeekNum, selectedSectionId]);
 
   // Avoid running on mount to prevent overriding loaded localStorage theme
   const isFirstMountRef = useRef(true);
@@ -690,6 +790,13 @@ export function App() {
         addToast({ type: 'success', title: 'Canva PPTX Exported', message: `Exported ${canvaFilename} successfully!` });
         setExportProgress({ percent: 100, status: 'Complete!' });
         setIsExporting(false);
+        // Close the modal like the image/PDF path does (it used to stay open
+        // at 100% "Complete!" after a Canva export while every other format
+        // closed itself).
+        setTimeout(() => {
+          setIsExportModalOpen(false);
+          setOffscreenParams(null);
+        }, 500);
         return;
       }
 
@@ -824,12 +931,16 @@ export function App() {
         await new Promise(r => setTimeout(r, 20));
       }
 
+      // Cancelled mid-export: stop here — do not download a partial bundle.
+      // (Previously the code fell through and ZIP/downloaded whatever pages
+      // had been captured, so "Cancel" still delivered a partial file.)
+      if (exportAbortRef.current) {
+        setIsExporting(false);
+        setOffscreenParams(null);
+        return;
+      }
+
       if (capturedImages.length === 0) {
-        if (exportAbortRef.current) {
-          setIsExporting(false);
-          setOffscreenParams(null);
-          return;
-        }
         throw new Error('All pages failed to render. Please check the timetable and try again.');
       }
 
@@ -998,6 +1109,7 @@ export function App() {
   // Import Project JSON
   const handleImportSchedule = (importedSchedule, mode = 'replace') => {
     setPreviousScheduleBackup(schedule);
+    setReviewUndoBackup(null);
     const finalSched = needsSectionMigration(importedSchedule) ? migrateSectionModel(importedSchedule) : importedSchedule;
     setSchedule(finalSched);
     setSelectedSectionId(finalSched.sections?.[0]?.id || '1');
@@ -1087,6 +1199,7 @@ export function App() {
   // Handle Preset switching (GIT)
   const handleSelectPreset = (preset) => {
     setSelectedPreset('GIT');
+    setReviewUndoBackup(null);
     setSchedule(DEFAULT_SCHEDULE);
     setSelectedSectionId(DEFAULT_SCHEDULE.sections?.[0]?.id || '1');
     setSelectedWeekNum(1);
@@ -1105,6 +1218,7 @@ export function App() {
   // Reset to original fixture
   const handleResetFixture = () => {
     setSelectedPreset('GIT');
+    setReviewUndoBackup(null);
     setSchedule(DEFAULT_SCHEDULE);
     handleThemeChange(DEFAULT_THEME);
     setSelectedSectionId(DEFAULT_SCHEDULE.sections?.[0]?.id || '1');
@@ -1194,6 +1308,8 @@ export function App() {
         onToggleVerification={handleToggleVerification}
         onOpenCommandBar={() => setIsCommandBarOpen(true)}
         onGoHome={handleGoHome}
+        todayWeekNum={todayWeekNum}
+        onJumpToToday={() => { if (todayWeekNum !== null) setSelectedWeekNum(todayWeekNum); }}
       />
 
       {/* Fallback banner if browser blocked project file download */}
@@ -1475,6 +1591,12 @@ export function App() {
           setIsExportModalOpen(false);
           handleJumpToIssue(issue);
         }}
+        activeProjectId={activeProjectId}
+        onApplyTextReviewFix={handleApplyTextReviewFix}
+        onApplyAllTextReviewFixes={handleApplyAllTextReviewFixes}
+        onUndoTextReviewFix={handleUndoTextReviewFix}
+        canUndoTextReviewFix={!!reviewUndoBackup}
+        onVerifyAllPages={handleVerifyAllPages}
       />
 
       {/* 5. Command Bar Palette (Ctrl+K / Cmd+K) */}
