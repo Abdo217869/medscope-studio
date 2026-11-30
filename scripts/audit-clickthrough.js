@@ -733,6 +733,97 @@ async function run() {
     return `${name} (${(buf.length / 1024).toFixed(0)} KB)`;
   });
 
+  // ---------------------------------------------------------------- saved exports
+  // The modal reloads from IndexedDB on open; wait until it has settled
+  // into the empty state or at least one row before counting.
+  async function waitForLibrarySettled() {
+    await page.waitForFunction(() => {
+      return document.querySelector('[data-testid="saved-exports-empty"]') ||
+        document.querySelectorAll('[data-testid^="saved-export-row-"]').length > 0;
+    }, null, { timeout: 5000 });
+  }
+
+  await check('saved-exports', 'Saved exports library opens from Home', async () => {
+    await page.goto(`${BASE_URL}/#/`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(500);
+    await page.click('[data-testid="empty-saved-exports-btn"]');
+    await page.waitForSelector('[data-testid="saved-exports-list"]', { timeout: 5000 });
+    await waitForLibrarySettled();
+    const setupInput = await page.locator('[data-testid="firebase-config-input"]').count();
+    if (setupInput === 0) throw new Error('Firebase setup input missing');
+    await page.click('[data-testid="close-saved-exports-btn"]');
+    return 'library modal opens; Firebase setup section visible';
+  });
+
+  await check('saved-exports', 'Exporting a PDF adds a record; opening it loads the editor', async () => {
+    // Count existing records first — earlier export checks also record.
+    await page.goto(`${BASE_URL}/#/`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    await page.click('[data-testid="empty-saved-exports-btn"]');
+    await page.waitForSelector('[data-testid="saved-exports-list"]', { timeout: 5000 });
+    await waitForLibrarySettled();
+    const before = await page.locator('[data-testid^="saved-export-row-"]').count();
+    await page.click('[data-testid="close-saved-exports-btn"]');
+    // Enter the editor and export a 1-page PDF.
+    await page.click('[data-testid="empty-load-sample-btn"]');
+    await page.waitForSelector('[data-testid="schedule-page-canvas"]', { timeout: 10000 });
+    await page.waitForTimeout(800);
+    await openExport();
+    await page.click('text=Current Page Only');
+    await page.click('[data-testid="export-format-pdf"]');
+    await page.waitForTimeout(200);
+    const { name, buf } = await download(page, () => page.click('[data-testid="start-export-btn"]'));
+    if (buf.subarray(0, 5).toString() !== '%PDF-') throw new Error(`not a PDF: ${name}`);
+    await page.waitForTimeout(800);
+    await closeExport();
+    // Back to Home: the newest record is row-0.
+    await page.goto(`${BASE_URL}/#/`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    await page.click('[data-testid="empty-saved-exports-btn"]');
+    await page.waitForSelector('[data-testid="saved-exports-list"]', { timeout: 5000 });
+    await waitForLibrarySettled();
+    const after = await page.locator('[data-testid^="saved-export-row-"]').count();
+    if (after !== before + 1) throw new Error(`expected ${before + 1} records, got ${after}`);
+    await page.click('[data-testid^="saved-export-open-"]');
+    await page.waitForTimeout(1200);
+    const sched = await readSchedule(page);
+    if (!sched || sched.weeks?.length !== 7) throw new Error('opening the saved export did not load the GIT sample into the editor');
+    return `${before} → ${after} records; opened row-0 back into the editor`;
+  });
+
+  await check('saved-exports', 'Public toggle shows the Firebase setup warning when unconfigured', async () => {
+    await openExport();
+    await page.click('[data-testid="export-visibility-public"]');
+    await page.waitForTimeout(300);
+    const warn = await page.locator('[data-testid="public-sharing-setup-warning"]').count();
+    if (warn === 0) throw new Error('public-sharing-setup-warning missing when Public is selected');
+    await page.click('text=Local only');
+    await page.waitForTimeout(200);
+    await closeExport();
+    return 'warning shown for Public, hidden again for Local';
+  });
+
+  await check('saved-exports', 'Deleting all saved exports empties the library', async () => {
+    await page.goto(`${BASE_URL}/#/`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    await page.click('[data-testid="empty-saved-exports-btn"]');
+    await page.waitForSelector('[data-testid="saved-exports-list"]', { timeout: 5000 });
+    await waitForLibrarySettled();
+    for (let i = 0; i < 20; i++) {
+      const del = page.locator('[data-testid^="saved-export-delete-"]').first();
+      if ((await del.count()) === 0) break;
+      await del.click();
+      await page.waitForTimeout(600);
+    }
+    const remaining = await page.locator('[data-testid^="saved-export-row-"]').count();
+    if (remaining !== 0) throw new Error(`${remaining} rows remain after deleting all`);
+    await waitForLibrarySettled();
+    const empty = await page.locator('[data-testid="saved-exports-empty"]').count();
+    if (empty === 0) throw new Error('empty state not shown after deleting all');
+    await page.click('[data-testid="close-saved-exports-btn"]');
+    return 'all records deleted; empty state shown';
+  });
+
   await shot(page, '05-final-desktop');
 
   // ---------------------------------------------------------------- mobile
