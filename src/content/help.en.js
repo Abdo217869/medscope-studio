@@ -43,6 +43,10 @@ export const HELP_EN = {
     title: "Multi-Page PDF vs ZIP Archive",
     desc: "• Single Multi-Page PDF: binds all generated weekly pages consecutively into one consolidated PDF file.\n• ZIP of Separate PDFs: bundles individual PDF files for each page into a ZIP archive."
   },
+  saved_exports: {
+    title: "Saved Exports (Local & Public)",
+    desc: "Every export is saved automatically in the Saved exports library (Home page and Export dialog) with its full project snapshot, so you can reopen and edit it later, download the project file again, or delete it. Local only (default) keeps it in this browser. Public creates a share link (app URL + #/shared/<id>) — anyone with the link can view and edit the timetable, and edits sync back to the shared copy. Public sharing needs free Firebase setup (Firestore + Anonymous auth) — see docs/firebase-sharing-setup.md; until then Public exports are saved locally only."
+  },
   png: {
     title: "Image Export (JPG & PNG)",
     desc: "Export timetable pages as JPG or PNG images: Standard (1414×2000 px) or High (2x). PNG is sharper and lossless; JPG offers quality presets (High 92%, Medium 80%, Small 65%) with smaller file sizes for quick sharing."

@@ -49,6 +49,8 @@ async function main() {
 
   const testFiles = [
     'test-canva-export.js',
+    'test-saved-exports.js',
+    'test-saved-exports-ui.js',
     'test-ahmed-hussein-review.js',
     'test-phase13.js',
     'test-export-project-file.js',

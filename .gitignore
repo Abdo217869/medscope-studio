@@ -27,3 +27,6 @@ dist-ssr
 reference/
 
 .github/
+
+# Firebase config with real keys (never commit)
+src/config/firebase.js
