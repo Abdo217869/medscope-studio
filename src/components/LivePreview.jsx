@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'preact/hooks';
 import { ZoomIn, ZoomOut, Maximize2, FileText, ChevronLeft, ChevronRight, Check } from 'lucide-preact';
 import { SectionPicker } from './SectionPicker';
+import { QuickEditFab } from './QuickEdit';
 
 export function LivePreview({
   pageElementRef,
@@ -18,7 +19,12 @@ export function LivePreview({
   selectedWeekNum,
   onSelectWeek,
   isPageVerified = false,
-  onToggleVerification
+  onToggleVerification,
+  // Floating quick-edit mode (FAB). The button lives here — inside the
+  // preview container but outside the .schedule-page element — so it can
+  // never be captured by an export.
+  quickEdit = false,
+  onToggleQuickEdit
 }) {
   const containerRef = useRef(null);
   const touchStartDistRef = useRef(null);
@@ -141,6 +147,9 @@ export function LivePreview({
           </div>
         </div>
       </div>
+
+      {/* Floating quick-edit button (bottom-right of the preview area) */}
+      <QuickEditFab enabled={quickEdit} onToggle={onToggleQuickEdit} />
 
       {/* Sticky Bottom Floating Preview Toolbar */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">

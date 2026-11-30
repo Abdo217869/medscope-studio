@@ -81,7 +81,7 @@ export const HELP_EN = {
   },
   keyboard_shortcuts: {
     title: "Keyboard Shortcuts",
-    desc: "Ctrl+K opens the command palette. Alt+E opens Export. Alt+V toggles the current page's verification mark. Ctrl+ArrowLeft / Ctrl+ArrowRight moves to the previous / next week. Shortcuts are ignored while you are typing in a field or when a dialog is open."
+    desc: "Ctrl+K opens the command palette. Alt+E opens Export. Alt+V toggles the current page's verification mark. Alt+Q toggles floating quick-edit mode: click any text on the timetable page to change it inline (Enter saves, Esc cancels or exits). Ctrl+ArrowLeft / Ctrl+ArrowRight moves to the previous / next week. Shortcuts are ignored while you are typing in a field or when a dialog is open."
   },
   print_mode: {
     title: "Browser Print Mode Steps",

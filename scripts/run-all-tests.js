@@ -48,6 +48,7 @@ async function main() {
   const serverProc = await startPreviewServer();
 
   const testFiles = [
+    'test-quick-edit.js',
     'test-canva-export.js',
     'test-ahmed-hussein-review.js',
     'test-phase13.js',
