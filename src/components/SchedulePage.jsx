@@ -29,7 +29,7 @@ function SessionTitle({
   ts
 }) {
   const containerRef = useRef(null);
-  const baseSize = ts.sessionType?.size || 41;
+  const baseSize = ts.sessionType?.size || 39;
   const [scale, setScale] = useState(() => {
     // Initial estimate based on character length to minimize reflow
     const totalChars = (prefixGlyph?.length || 1) + (typeLabel?.length || 6) + (separatorGlyph?.length || 1) + (subject?.length || 0) + 4;
@@ -105,9 +105,9 @@ function SessionTitle({
           fontFamily,
           fontSize: 'inherit',
           fontWeight,
-          color: ts.sessionType?.color || '#d6c070',
+          color: ts.sessionType?.color || '#e0c274',
           textDecoration: ts.sessionType?.underline !== false ? 'underline' : 'none',
-          textDecorationColor: ts.sessionType?.color || '#d6c070',
+          textDecorationColor: ts.sessionType?.color || '#e0c274',
           textShadow: buildTextShadow(ts.sessionType?.shadow)
         }}
       >
@@ -220,14 +220,15 @@ export function SchedulePage({
   // Process schedule rows for this section and week
   const dayRows = buildWeekSchedule(moduleInfo, section, week, { showOffDays });
 
-  // Subject color mapping
+  // Subject color mapping — exact colours from the Canva original
+  // (design DAHU6ZmsMsk, pages 1 and 3 PDF exports)
   const subjectColorMap = {
-    biochemistry: '#c0f080',
-    histology: '#f0b0d0',
-    physiology: '#90f0e0',
-    anatomy: '#a01040',
-    communication: '#f0e0a0',
-    radiology: '#d0c0f0'
+    biochemistry: '#c1ff72',
+    histology: '#ffc5e1',
+    physiology: '#9cffe4',
+    anatomy: '#aa0c3b',
+    communication: '#e0c274',
+    radiology: '#86df74'
   };
   subjects.forEach(s => {
     if (s && s.name) {
@@ -301,6 +302,18 @@ export function SchedulePage({
   const ts = t.textStyles;
   const cf = t.contentFormats;
 
+  // Internal grid dividers are navy in the Canva original; the outer table
+  // frame is light. Older saved themes have no divider colour, so fall back
+  // to the border colour.
+  const dividerColor = geo.tableDividerColor || geo.tableBorderColor;
+  // Table body panel: the Canva original fills the Topic/Place/Time body
+  // area with a white silk texture at 53% opacity over the starry
+  // background. When the panel image is set, content cells go transparent
+  // and the panel shows through; otherwise the flat fill is used.
+  const panelImage = t.fills?.contentCellBgImage || '';
+  const panelOpacity = t.fills?.contentCellBgImageOpacity ?? 0.53;
+  const contentBg = panelImage ? 'transparent' : t.fills.contentCellBg;
+
   return (
     <div
       ref={handleRef}
@@ -364,20 +377,20 @@ export function SchedulePage({
         <div
           className="absolute flex items-center justify-start"
           style={{
-            left: `${hl.weekLabel?.x ?? 48}px`,
-            top: `${hl.weekLabel?.y ?? 16}px`,
+            left: `${hl.weekLabel?.x ?? 13}px`,
+            top: `${hl.weekLabel?.y ?? 2}px`,
             width: `${hl.weekLabel?.width ?? 320}px`,
-            height: `${hl.weekLabel?.height ?? 96}px`
+            height: `${hl.weekLabel?.height ?? 128}px`
           }}
         >
           <span
             data-role="weekLabel"
             style={{
               fontFamily: ts.weekLabel?.fontFamily || 'Grand Hotel',
-              fontSize: `${ts.weekLabel?.size || 96}px`,
+              fontSize: `${ts.weekLabel?.size || 107}px`,
               fontWeight: ts.weekLabel?.weight || 400,
               lineHeight: 1,
-              color: ts.weekLabel?.color || '#e0c070',
+              color: ts.weekLabel?.color || '#e0c274',
               textShadow: buildTextShadow(ts.weekLabel?.shadow),
               textDecoration: ts.weekLabel?.underline ? 'underline' : 'none',
               letterSpacing: ts.weekLabel?.letterSpacing || '0px'
@@ -393,17 +406,17 @@ export function SchedulePage({
         <div
           className="absolute flex items-center justify-start"
           style={{
-            left: `${hl.termLabel?.x ?? 52}px`,
-            top: `${hl.termLabel?.y ?? 112}px`,
-            width: `${hl.termLabel?.width ?? 320}px`,
-            height: `${hl.termLabel?.height ?? 40}px`
+            left: `${hl.termLabel?.x ?? 25}px`,
+            top: `${hl.termLabel?.y ?? 110}px`,
+            width: `${hl.termLabel?.width ?? 250}px`,
+            height: `${hl.termLabel?.height ?? 46}px`
           }}
         >
           <span
             data-role="termLabel"
             style={{
               fontFamily: ts.termLabel?.fontFamily || 'Poppins',
-              fontSize: `${ts.termLabel?.size || 41}px`,
+              fontSize: `${ts.termLabel?.size || 39}px`,
               fontWeight: ts.termLabel?.weight || 700,
               lineHeight: 1.1,
               color: ts.termLabel?.color || '#ffffff',
@@ -419,7 +432,7 @@ export function SchedulePage({
 
       {/* TOP CENTER: Module Title */}
       {hl.moduleTitle?.visible !== false && (() => {
-        const baseModuleSize = ts.moduleTitle?.size || 108;
+        const baseModuleSize = ts.moduleTitle?.size || 111;
         const moduleTitleText = moduleInfo?.title || t.moduleTitle || 'Foundation';
         const moduleTitleFontSize = moduleTitleText.length > 20
           ? Math.min(baseModuleSize, 56)
@@ -433,10 +446,10 @@ export function SchedulePage({
           <div
             className="absolute flex items-center justify-center text-center"
             style={{
-              left: `${hl.moduleTitle?.x ?? 320}px`,
-              top: `${hl.moduleTitle?.y ?? 16}px`,
+              left: `${hl.moduleTitle?.x ?? 342}px`,
+              top: `${hl.moduleTitle?.y ?? 15}px`,
               width: `${hl.moduleTitle?.width ?? 730}px`,
-              height: `${hl.moduleTitle?.height ?? 110}px`
+              height: `${hl.moduleTitle?.height ?? 133}px`
             }}
           >
             <h1
@@ -446,7 +459,7 @@ export function SchedulePage({
                 fontSize: `${moduleTitleFontSize}px`,
                 fontWeight: ts.moduleTitle?.weight || 800,
                 lineHeight: 1,
-                color: ts.moduleTitle?.color || '#001238',
+                color: ts.moduleTitle?.color || '#041f4b',
                 textShadow: buildTextShadow(ts.moduleTitle?.shadow),
                 letterSpacing: ts.moduleTitle?.letterSpacing || '0.01em',
                 textDecoration: ts.moduleTitle?.underline ? 'underline' : 'none',
@@ -465,10 +478,10 @@ export function SchedulePage({
         <div
           className="absolute flex items-center justify-center text-center"
           style={{
-            left: `${hl.sectionLabel?.x ?? 320}px`,
-            top: `${hl.sectionLabel?.y ?? 128}px`,
+            left: `${hl.sectionLabel?.x ?? 342}px`,
+            top: `${hl.sectionLabel?.y ?? 137}px`,
             width: `${hl.sectionLabel?.width ?? 730}px`,
-            height: `${hl.sectionLabel?.height ?? 90}px`
+            height: `${hl.sectionLabel?.height ?? 94}px`
           }}
         >
           <h2
@@ -476,10 +489,10 @@ export function SchedulePage({
             data-testid="header-section-label"
             style={{
               fontFamily: ts.sectionLabel?.fontFamily || 'Grand Hotel',
-              fontSize: `${ts.sectionLabel?.size || 84}px`,
+              fontSize: `${ts.sectionLabel?.size || 79}px`,
               fontWeight: ts.sectionLabel?.weight || 400,
               lineHeight: 1,
-              color: ts.sectionLabel?.color || '#e0c070',
+              color: ts.sectionLabel?.color || '#e0c274',
               textShadow: buildTextShadow(ts.sectionLabel?.shadow),
               textDecoration: ts.sectionLabel?.underline ? 'underline' : 'none',
               letterSpacing: ts.sectionLabel?.letterSpacing || '0px',
@@ -492,13 +505,13 @@ export function SchedulePage({
         </div>
       )}
 
-      {/* TOP RIGHT: QR Code */}
+      {/* TOP RIGHT: QR Code — sharp white square, like the Canva original */}
       {hl.qrCode?.visible !== false && (
         <div
-          className="absolute bg-white rounded-lg p-1.5 flex items-center justify-center shadow-md overflow-hidden"
+          className="absolute bg-white p-1.5 flex items-center justify-center overflow-hidden"
           style={{
             left: `${hl.qrCode?.x ?? 1048}px`,
-            top: `${hl.qrCode?.y ?? 20}px`,
+            top: `${hl.qrCode?.y ?? 17}px`,
             width: `${hl.qrCode?.width ?? 140}px`,
             height: `${hl.qrCode?.height ?? 140}px`
           }}
@@ -516,10 +529,10 @@ export function SchedulePage({
         <div
           className="absolute flex items-center justify-center"
           style={{
-            left: `${hl.logo?.x ?? 1200}px`,
-            top: `${hl.logo?.y ?? 20}px`,
-            width: `${hl.logo?.width ?? 192}px`,
-            height: `${hl.logo?.height ?? 165}px`
+            left: `${hl.logo?.x ?? 1181}px`,
+            top: `${hl.logo?.y ?? 0}px`,
+            width: `${hl.logo?.width ?? 233}px`,
+            height: `${hl.logo?.height ?? 197}px`
           }}
         >
           <img
@@ -546,6 +559,24 @@ export function SchedulePage({
           boxSizing: 'border-box'
         }}
       >
+        {/* SILK PANEL behind the table body (Topic/Place/Time columns) */}
+        {panelImage && (
+          <div
+            className="absolute pointer-events-none"
+            style={{
+              left: `${geo.columnWidths.day}px`,
+              top: `${geo.headerRowHeight}px`,
+              right: '0',
+              bottom: '0',
+              backgroundImage: `url(${panelImage})`,
+              backgroundSize: '100% 100%',
+              backgroundPosition: 'center',
+              backgroundRepeat: 'no-repeat',
+              opacity: panelOpacity,
+              zIndex: 0
+            }}
+          />
+        )}
         {/* TABLE HEADER ROW */}
         <div
           style={{
@@ -555,8 +586,10 @@ export function SchedulePage({
             display: 'grid',
             gridTemplateColumns: `${geo.columnWidths.day}px ${geo.columnWidths.topic}px ${geo.columnWidths.place}px ${geo.columnWidths.time}px`,
             background: t.fills.tableHeaderBg,
-            borderBottom: `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
-            boxSizing: 'border-box'
+            borderBottom: `${geo.tableBorderWidth}px solid ${dividerColor}`,
+            boxSizing: 'border-box',
+            position: 'relative',
+            zIndex: 1
           }}
         >
           {['Day', 'Topic', 'Place', 'Time'].map((headerLabel, idx) => (
@@ -566,14 +599,14 @@ export function SchedulePage({
               className="flex items-center justify-center px-3"
               style={{
                 fontFamily: ts.headerLabels?.fontFamily || 'Lilita One',
-                fontSize: `${ts.headerLabels?.size || 70}px`,
+                fontSize: `${ts.headerLabels?.size || 66}px`,
                 fontWeight: ts.headerLabels?.weight || 400,
                 lineHeight: 1,
-                color: ts.headerLabels?.color || '#001848',
+                color: ts.headerLabels?.color || '#041f4b',
                 textShadow: buildTextShadow(ts.headerLabels?.shadow),
                 textDecoration: ts.headerLabels?.underline ? 'underline' : 'none',
                 letterSpacing: ts.headerLabels?.letterSpacing || '0px',
-                borderRight: idx < 3 ? `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}` : 'none'
+                borderRight: idx < 3 ? `${geo.tableBorderWidth}px solid ${dividerColor}` : 'none'
               }}
             >
               {headerLabel}
@@ -584,7 +617,7 @@ export function SchedulePage({
         {/* TABLE BODY ROWS */}
         <div
           className="flex-1 flex flex-col min-h-0"
-          style={{ height: `${tableBodyHeight}px` }}
+          style={{ height: `${tableBodyHeight}px`, position: 'relative', zIndex: 1 }}
         >
           {weightedDayRows.map((row, dayIdx) => {
             const isLastDay = dayIdx === weightedDayRows.length - 1;
@@ -595,9 +628,9 @@ export function SchedulePage({
             const dateDisplay = formatDateWithFormat(row.date || row.dateStr, cf.dateFormat);
 
             // Dynamic font sizing for Day column with >= 12px padding
-            const baseDaySize = ts.dayText?.size || 38;
-            const dayFontSize = dayNameDisplay.length > 7 ? Math.min(baseDaySize, 34) : baseDaySize;
-            const dateFontSize = ts.dayDate?.size || Math.round(dayFontSize * 0.8);
+            const baseDaySize = ts.dayText?.size || 40;
+            const dayFontSize = dayNameDisplay.length > 7 ? Math.min(baseDaySize, 35) : baseDaySize;
+            const dateFontSize = ts.dayDate?.size || Math.round(dayFontSize * 0.72);
 
             return (
               <div
@@ -608,7 +641,7 @@ export function SchedulePage({
                   maxHeight: `${dayHeight}px`,
                   display: 'grid',
                   gridTemplateColumns: `${geo.columnWidths.day}px ${geo.columnWidths.topic}px ${geo.columnWidths.place}px ${geo.columnWidths.time}px`,
-                  borderBottom: isLastDay ? 'none' : `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
+                  borderBottom: isLastDay ? 'none' : `${geo.tableBorderWidth}px solid ${dividerColor}`,
                   boxSizing: 'border-box'
                 }}
               >
@@ -617,7 +650,7 @@ export function SchedulePage({
                   className="flex flex-col items-center justify-center text-center px-3"
                   style={{
                     background: t.fills.dayCellBg,
-                    borderRight: `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
+                    borderRight: `${geo.tableBorderWidth}px solid ${dividerColor}`,
                     boxSizing: 'border-box',
                     overflow: 'hidden'
                   }}
@@ -630,7 +663,7 @@ export function SchedulePage({
                       fontSize: `${dayFontSize}px`,
                       fontWeight: ts.dayText?.weight || 400,
                       lineHeight: 1.1,
-                      color: ts.dayText?.color || '#001848',
+                      color: ts.dayText?.color || '#041f4b',
                       textShadow: buildTextShadow(ts.dayText?.shadow),
                       textDecoration: ts.dayText?.underline ? 'underline' : 'none',
                       letterSpacing: ts.dayText?.letterSpacing || '0px',
@@ -649,7 +682,7 @@ export function SchedulePage({
                         fontSize: `${dateFontSize}px`,
                         fontWeight: ts.dayDate?.weight || 400,
                         lineHeight: 1.1,
-                        color: ts.dayDate?.color || ts.dayText?.color || '#001848',
+                        color: ts.dayDate?.color || ts.dayText?.color || '#041f4b',
                         textShadow: buildTextShadow(ts.dayDate?.shadow !== undefined ? ts.dayDate?.shadow : ts.dayText?.shadow),
                         textDecoration: ts.dayDate?.underline ? 'underline' : 'none',
                         letterSpacing: ts.dayDate?.letterSpacing || '0px',
@@ -672,8 +705,8 @@ export function SchedulePage({
                       className="flex items-center justify-center text-center px-4"
                       style={{
                         gridColumn: 'span 2',
-                        background: t.fills.contentCellBg,
-                        borderRight: `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
+                        background: contentBg,
+                        borderRight: `${geo.tableBorderWidth}px solid ${dividerColor}`,
                         boxSizing: 'border-box'
                       }}
                     >
@@ -696,7 +729,7 @@ export function SchedulePage({
 
                     <div
                       style={{
-                        background: t.fills.contentCellBg,
+                        background: contentBg,
                         boxSizing: 'border-box'
                       }}
                     />
@@ -709,20 +742,20 @@ export function SchedulePage({
                     <div
                       className="flex items-center justify-center text-center px-4"
                       style={{
-                        background: t.fills.contentCellBg,
-                        borderRight: `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
+                        background: contentBg,
+                        borderRight: `${geo.tableBorderWidth}px solid ${dividerColor}`,
                         boxSizing: 'border-box'
                       }}
                     >
                       <span
                         data-role="offText"
                         style={{
-                          fontFamily: ts.offText?.fontFamily || 'Lilita One',
-                          fontSize: `${ts.offText?.size || 62}px`,
+                          fontFamily: ts.offText?.fontFamily || 'Fredoka',
+                          fontSize: `${ts.offText?.size || 50}px`,
                           fontWeight: ts.offText?.weight || 400,
                           lineHeight: 1,
                           letterSpacing: ts.offText?.letterSpacing || '0.04em',
-                          color: ts.offText?.color || '#001848',
+                          color: ts.offText?.color || '#041f4b',
                           textShadow: buildTextShadow(ts.offText?.shadow),
                           textDecoration: ts.offText?.underline ? 'underline' : 'none'
                         }}
@@ -733,15 +766,15 @@ export function SchedulePage({
 
                     <div
                       style={{
-                        background: t.fills.contentCellBg,
-                        borderRight: `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
+                        background: contentBg,
+                        borderRight: `${geo.tableBorderWidth}px solid ${dividerColor}`,
                         boxSizing: 'border-box'
                       }}
                     />
 
                     <div
                       style={{
-                        background: t.fills.contentCellBg,
+                        background: contentBg,
                         boxSizing: 'border-box'
                       }}
                     />
@@ -755,8 +788,8 @@ export function SchedulePage({
                     <div
                       className="flex flex-col"
                       style={{
-                        background: t.fills.contentCellBg,
-                        borderRight: `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
+                        background: contentBg,
+                        borderRight: `${geo.tableBorderWidth}px solid ${dividerColor}`,
                         boxSizing: 'border-box'
                       }}
                     >
@@ -764,9 +797,14 @@ export function SchedulePage({
                         const isSubDivider = sIdx > 0;
                         const subjectColor = getSubjectColor(session.subject);
                         const typeLabel = getTypeLabel(session.type, session.number);
+                        // Recorded sessions (e.g. Communication) appear in the
+                        // Canva original as a bare subject word — no "= Type >"
+                        // prefix — at place-text size, with no topic line when
+                        // the topic just repeats the subject.
+                        const isRecordedSession = session.status === 'recorded';
 
                         const prefixGlyph = cf.titleGlyphs?.prefix || '=';
-                        const prefixColor = cf.titleGlyphs?.prefixColor || ts.dayText?.color || '#001848';
+                        const prefixColor = cf.titleGlyphs?.prefixColor || ts.dayText?.color || '#041f4b';
                         const separatorGlyph = cf.titleGlyphs?.separator || '>';
                         const separatorColor = cf.titleGlyphs?.separatorColor || '#000000';
 
@@ -781,16 +819,38 @@ export function SchedulePage({
                             }}
                           >
                             {/* Line 1: = <Type> > <Subject> (Wraps up to 2 lines, centered, shrinks to fit down to 70%) */}
-                            <SessionTitle
-                              prefixGlyph={prefixGlyph}
-                              prefixColor={prefixColor}
-                              typeLabel={typeLabel}
-                              separatorGlyph={separatorGlyph}
-                              separatorColor={separatorColor}
-                              subject={session.subject}
-                              subjectColor={subjectColor}
-                              ts={ts}
-                            />
+                            {isRecordedSession ? (
+                              <div
+                                data-role="sessionSubject"
+                                className="text-center w-full max-w-full"
+                                style={{
+                                  fontFamily: ts.sessionSubject?.fontFamily || 'Fredoka',
+                                  fontSize: `${ts.placeText?.size || 50}px`,
+                                  fontWeight: ts.sessionSubject?.weight || 600,
+                                  lineHeight: 1.15,
+                                  color: subjectColor,
+                                  textShadow: buildTextShadow(ts.sessionSubject?.shadow),
+                                  textAlign: 'center',
+                                  wordBreak: 'break-word',
+                                  overflowWrap: 'break-word',
+                                  whiteSpace: 'normal',
+                                  overflow: 'visible'
+                                }}
+                              >
+                                {session.subject}
+                              </div>
+                            ) : (
+                              <SessionTitle
+                                prefixGlyph={prefixGlyph}
+                                prefixColor={prefixColor}
+                                typeLabel={typeLabel}
+                                separatorGlyph={separatorGlyph}
+                                separatorColor={separatorColor}
+                                subject={session.subject}
+                                subjectColor={subjectColor}
+                                ts={ts}
+                              />
+                            )}
 
                             {/* Line 2+: (Topics in parentheses, underlined, centered) */}
                             {Array.isArray(session.topics) && session.topics.length > 0 && (
@@ -799,21 +859,26 @@ export function SchedulePage({
                                   const text = typeof tItem === 'object' && tItem !== null
                                     ? `${tItem.label ? tItem.label + ': ' : ''}${tItem.text}`
                                     : tItem;
-                                  const baseTopicSize = ts.topicLine?.size || 26;
-                                  const topicFontSize = text.length > 55 ? Math.min(baseTopicSize, 22) : text.length > 35 ? Math.min(baseTopicSize, 24) : baseTopicSize;
+                                  // A recorded session whose topic just repeats
+                                  // its subject shows no topic line in Canva.
+                                  if (isRecordedSession && String(text).trim().toLowerCase() === String(session.subject || '').trim().toLowerCase()) {
+                                    return null;
+                                  }
+                                  const baseTopicSize = ts.topicLine?.size || 28;
+                                  const topicFontSize = text.length > 55 ? Math.min(baseTopicSize, 23) : text.length > 35 ? Math.min(baseTopicSize, 25) : baseTopicSize;
 
                                   return (
                                     <div
                                       key={tIdx}
                                       data-role="topicLine"
                                       style={{
-                                        fontFamily: ts.topicLine?.fontFamily || 'Arimo',
+                                        fontFamily: ts.topicLine?.fontFamily || 'Fredoka',
                                         fontSize: `${topicFontSize}px`,
-                                        fontWeight: ts.topicLine?.weight || 700,
+                                        fontWeight: ts.topicLine?.weight || 600,
                                         lineHeight: 1.15,
-                                        color: ts.topicLine?.color || '#001848',
+                                        color: ts.topicLine?.color || '#041f4b',
                                         textDecoration: ts.topicLine?.underline !== false ? 'underline' : 'none',
-                                        textDecorationColor: ts.topicLine?.color || '#001848',
+                                        textDecorationColor: ts.topicLine?.color || '#041f4b',
                                         textShadow: buildTextShadow(ts.topicLine?.shadow),
                                         letterSpacing: ts.topicLine?.letterSpacing || '0px',
                                         maxWidth: '100%',
@@ -838,15 +903,20 @@ export function SchedulePage({
                     <div
                       className="flex flex-col text-center"
                       style={{
-                        background: t.fills.contentCellBg,
-                        borderRight: `${geo.tableBorderWidth}px solid ${geo.tableBorderColor}`,
+                        background: contentBg,
+                        borderRight: `${geo.tableBorderWidth}px solid ${dividerColor}`,
                         boxSizing: 'border-box'
                       }}
                     >
                       {row.placeGroups.map((group, pIdx) => {
                         const isSubDivider = pIdx > 0;
-                        const isRecordedGroup = group.place === (cf.specialTexts?.recordedPlace || 'Recorded');
+                        const isRecordedGroup = group.status === 'recorded'
+                          || group.place === (cf.specialTexts?.recordedPlace || 'recorded')
+                          || (typeof group.place === 'string' && group.place.toLowerCase() === 'recorded');
                         const activeStyle = isRecordedGroup ? ts.recordedText : ts.placeText;
+                        const placeDisplay = isRecordedGroup
+                          ? (cf.specialTexts?.recordedPlace ?? 'recorded')
+                          : group.place;
 
                         return (
                           <div
@@ -857,10 +927,10 @@ export function SchedulePage({
                               flex: group.span,
                               borderTop: isSubDivider ? `${geo.tableInnerDividerWidth}px solid ${geo.tableInnerDividerColor}` : 'none',
                               fontFamily: activeStyle?.fontFamily || 'Fredoka',
-                              fontSize: `${activeStyle?.size || 53}px`,
+                              fontSize: `${activeStyle?.size || 50}px`,
                               fontWeight: activeStyle?.weight || 600,
                               lineHeight: 1.15,
-                              color: activeStyle?.color || '#001848',
+                              color: activeStyle?.color || '#041f4b',
                               textShadow: buildTextShadow(activeStyle?.shadow),
                               textDecoration: activeStyle?.underline ? 'underline' : 'none',
                               letterSpacing: activeStyle?.letterSpacing || '0px',
@@ -869,7 +939,7 @@ export function SchedulePage({
                               whiteSpace: 'nowrap'
                             }}
                           >
-                            {group.place}
+                            {placeDisplay}
                           </div>
                         );
                       })}
@@ -879,15 +949,16 @@ export function SchedulePage({
                     <div
                       className="flex flex-col text-center relative"
                       style={{
-                        background: t.fills.contentCellBg,
+                        background: contentBg,
                         boxSizing: 'border-box'
                       }}
                     >
                       {row.sessions.map((session, sIdx) => {
                         const isSubDivider = sIdx > 0;
                         const isRecorded = session.status === 'recorded';
+                        // Canva leaves the Time cell empty for recorded sessions.
                         const timeDisplay = isRecorded
-                          ? (cf.specialTexts?.recordedTime || '—')
+                          ? (cf.specialTexts?.recordedTime ?? '')
                           : formatTimeWithFormat(session.start, session.end, cf.timeFormat);
 
                         return (
@@ -897,11 +968,11 @@ export function SchedulePage({
                             className="flex-1 flex items-center justify-center px-3"
                             style={{
                               borderTop: isSubDivider ? `${geo.tableInnerDividerWidth}px solid ${geo.tableInnerDividerColor}` : 'none',
-                              fontFamily: ts.timeText?.fontFamily || 'Lilita One',
-                              fontSize: `${ts.timeText?.size || 46}px`,
-                              fontWeight: ts.timeText?.weight || 400,
+                              fontFamily: ts.timeText?.fontFamily || 'Fredoka',
+                              fontSize: `${ts.timeText?.size || 44}px`,
+                              fontWeight: ts.timeText?.weight || 600,
                               lineHeight: 1.15,
-                              color: ts.timeText?.color || '#001848',
+                              color: ts.timeText?.color || '#041f4b',
                               textShadow: buildTextShadow(ts.timeText?.shadow),
                               textDecoration: ts.timeText?.underline ? 'underline' : 'none',
                               letterSpacing: ts.timeText?.letterSpacing || '0px',
@@ -915,16 +986,18 @@ export function SchedulePage({
                         );
                       })}
 
-                      {/* Bottom-right page number in the last row */}
+                      {/* Bottom-right page number in the last row.
+                          Canva uses its neutral sans (CanvaSans) at ~34px,
+                          black — Arimo is the closest bundled sans. */}
                       {isLastDay && t.footer?.showPageNumber !== false && (
                         <div
                           className="absolute pointer-events-none select-none"
                           style={{
                             bottom: '8px',
                             right: '12px',
-                            fontFamily: ts.timeText?.fontFamily || 'Lilita One',
-                            fontSize: '24px',
-                            color: ts.timeText?.color || '#001848'
+                            fontFamily: 'Arimo',
+                            fontSize: '34px',
+                            color: '#000000'
                           }}
                         >
                           {pageNumber}
@@ -945,9 +1018,9 @@ export function SchedulePage({
       <footer
         className="absolute flex items-center justify-between"
         style={{
-          left: '48px',
-          right: '52px',
-          top: '1952px',
+          left: '50px',
+          right: '46px',
+          top: '1946px',
           height: '42px',
           boxSizing: 'border-box'
         }}
@@ -956,7 +1029,7 @@ export function SchedulePage({
           data-role="footerText"
           style={{
             fontFamily: ts.footerText?.fontFamily || 'Grand Hotel',
-            fontSize: `${ts.footerText?.size || 48}px`,
+            fontSize: `${ts.footerText?.size || 47}px`,
             fontWeight: ts.footerText?.weight || 400,
             lineHeight: 1,
             color: ts.footerText?.color || '#ffffff',
@@ -972,7 +1045,7 @@ export function SchedulePage({
           data-role="footerText"
           style={{
             fontFamily: ts.footerText?.fontFamily || 'Grand Hotel',
-            fontSize: `${ts.footerText?.size || 48}px`,
+            fontSize: `${ts.footerText?.size || 47}px`,
             fontWeight: ts.footerText?.weight || 400,
             lineHeight: 1,
             color: ts.footerText?.color || '#ffffff',

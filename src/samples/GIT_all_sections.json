@@ -100,27 +100,27 @@
   "subjects": [
     {
       "name": "Anatomy",
-      "color": "#a01040"
+      "color": "#aa0c3b"
     },
     {
       "name": "Histology",
-      "color": "#f0b0d0"
+      "color": "#ffc5e1"
     },
     {
       "name": "Physiology",
-      "color": "#90f0e0"
+      "color": "#9cffe4"
     },
     {
       "name": "Biochemistry",
-      "color": "#c0f080"
+      "color": "#c1ff72"
     },
     {
       "name": "Communication",
-      "color": "#f0e0a0"
+      "color": "#e0c274"
     },
     {
       "name": "Radiology",
-      "color": "#d0c0f0"
+      "color": "#86df74"
     }
   ],
   "sessionTypes": [

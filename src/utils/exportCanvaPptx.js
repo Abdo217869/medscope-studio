@@ -28,27 +28,26 @@ const PT_TO_IN = 1 / 72;
  *
  * The PPTX stores font names only; pptxgenjs cannot embed font files, so
  * Canva renders each name with a font from its own library and substitutes
- * anything it does not carry. Verification status (checked 2026-11-30
- * against Canva font lists — Canva publishes no official list, so these
- * come from third-party lists of fonts found in Canva):
- *  - Fredoka, Lilita One: listed in a 2025 alphabetical list of Google
- *    fonts found in Canva — kept as-is.
- *  - Poppins: reported in recent Canva font roundups, but absent from that
- *    2025 alphabetical list — kept as-is, verify in Canva.
- *  - Grand Hotel: only in older Canva font lists, absent from the 2025
- *    list — NOT verified, so it maps to Great Vibes, the closest script
- *    font confirmed in Canva's 2025 list (alternate: Sacramento).
+ * anything it does not carry. Verification status:
+ *  - Fredoka, Lilita One, Poppins: kept as-is (in Canva font lists).
+ *  - Grand Hotel: VERIFIED 2026-11-30 — the user's own Canva design
+ *    "Copy of EGU section Template" (DAHU6ZmsMsk) embeds GrandHotel-Regular
+ *    in its PDF export, so Canva really carries it. The old Great Vibes
+ *    mapping was an unverified guess and is removed; only the user's
+ *    Canva upload test can still prove the import renders it.
  *  - Arimo: only in older Canva font lists, absent from the 2025 list —
  *    NOT verified, so it maps to Open Sans, the closest standard sans
- *    confirmed in Canva's 2025 list (alternate: Roboto).
- * Every fontFace in this file goes through canvaFont(), so if the v2 Canva
+ *    confirmed in Canva's 2025 list (alternate: Roboto). The design itself
+ *    does not use Arimo (its body font is Fredoka One, its page number is
+ *    CanvaSans); Arimo is used here only for the page number.
+ * Every fontFace in this file goes through canvaFont(), so if the Canva
  * test still shows a substitution, the fix is a one-line change here.
  */
 export const CANVA_FONT_MAP = {
   'Fredoka': 'Fredoka',
   'Lilita One': 'Lilita One',
   'Poppins': 'Poppins',
-  'Grand Hotel': 'Great Vibes',
+  'Grand Hotel': 'Grand Hotel',
   'Arimo': 'Open Sans'
 };
 
@@ -251,16 +250,16 @@ export async function buildCanvaPptx({
 
   // Week Label
   if (hl.weekLabel?.visible !== false) {
-    const box = hl.weekLabel || { x: 48, y: 16, width: 320, height: 96 };
+    const box = hl.weekLabel || { x: 13, y: 2, width: 320, height: 128 };
     const st = ts.weekLabel || {};
-    const c = parseCssColor(st.color || '#e0c070', 'E0C070');
+    const c = parseCssColor(st.color || '#e0c274', 'E0C274');
     slide.addText(`Week ${week?.n || 1}`, {
-      x: pxToIn(box.x ?? 48),
-      y: pxToIn(box.y ?? 16),
+      x: pxToIn(box.x ?? 13),
+      y: pxToIn(box.y ?? 2),
       w: pxToIn(box.width ?? 320),
-      h: pxToIn(box.height ?? 96),
+      h: pxToIn(box.height ?? 128),
       fontFace: canvaFont(st.fontFamily || 'Grand Hotel'),
-      fontSize: pxToPt(st.size || 96),
+      fontSize: pxToPt(st.size || 107),
       bold: (st.weight || 400) >= 600,
       underline: st.underline ? { style: 'sng' } : undefined,
       color: c.color,
@@ -273,16 +272,16 @@ export async function buildCanvaPptx({
 
   // Term Label
   if (hl.termLabel?.visible !== false) {
-    const box = hl.termLabel || { x: 52, y: 112, width: 320, height: 40 };
+    const box = hl.termLabel || { x: 25, y: 110, width: 250, height: 46 };
     const st = ts.termLabel || {};
     const c = parseCssColor(st.color || '#ffffff', 'FFFFFF');
     slide.addText(moduleInfo?.term || t.termText || '1st Term', {
-      x: pxToIn(box.x ?? 52),
-      y: pxToIn(box.y ?? 112),
-      w: pxToIn(box.width ?? 320),
-      h: pxToIn(box.height ?? 40),
+      x: pxToIn(box.x ?? 25),
+      y: pxToIn(box.y ?? 110),
+      w: pxToIn(box.width ?? 250),
+      h: pxToIn(box.height ?? 46),
       fontFace: canvaFont(st.fontFamily || 'Poppins'),
-      fontSize: pxToPt(st.size || 41),
+      fontSize: pxToPt(st.size || 39),
       bold: (st.weight || 700) >= 600,
       underline: st.underline ? { style: 'sng' } : undefined,
       color: c.color,
@@ -295,9 +294,9 @@ export async function buildCanvaPptx({
 
   // Module Title
   if (hl.moduleTitle?.visible !== false) {
-    const box = hl.moduleTitle || { x: 320, y: 16, width: 730, height: 110 };
+    const box = hl.moduleTitle || { x: 342, y: 15, width: 730, height: 133 };
     const st = ts.moduleTitle || {};
-    const baseModuleSize = st.size || 108;
+    const baseModuleSize = st.size || 111;
     const moduleTitleText = moduleInfo?.title || t.moduleTitle || 'Foundation';
     const moduleTitleFontSize = moduleTitleText.length > 20
       ? Math.min(baseModuleSize, 56)
@@ -306,13 +305,13 @@ export async function buildCanvaPptx({
       : moduleTitleText.length > 10
       ? Math.min(baseModuleSize, 88)
       : baseModuleSize;
-    const c = parseCssColor(st.color || '#001238', '001238');
+    const c = parseCssColor(st.color || '#041f4b', '041F4B');
 
     slide.addText(moduleTitleText, {
-      x: pxToIn(box.x ?? 320),
-      y: pxToIn(box.y ?? 16),
+      x: pxToIn(box.x ?? 342),
+      y: pxToIn(box.y ?? 15),
       w: pxToIn(box.width ?? 730),
-      h: pxToIn(box.height ?? 110),
+      h: pxToIn(box.height ?? 133),
       fontFace: canvaFont(st.fontFamily || 'Poppins'),
       fontSize: pxToPt(moduleTitleFontSize),
       bold: (st.weight || 800) >= 600,
@@ -327,16 +326,16 @@ export async function buildCanvaPptx({
 
   // Section Label
   if (hl.sectionLabel?.visible !== false) {
-    const box = hl.sectionLabel || { x: 320, y: 128, width: 730, height: 90 };
+    const box = hl.sectionLabel || { x: 342, y: 137, width: 730, height: 94 };
     const st = ts.sectionLabel || {};
-    const c = parseCssColor(st.color || '#e0c070', 'E0C070');
+    const c = parseCssColor(st.color || '#e0c274', 'E0C274');
     slide.addText(sectionLabelText, {
-      x: pxToIn(box.x ?? 320),
-      y: pxToIn(box.y ?? 128),
+      x: pxToIn(box.x ?? 342),
+      y: pxToIn(box.y ?? 137),
       w: pxToIn(box.width ?? 730),
-      h: pxToIn(box.height ?? 90),
+      h: pxToIn(box.height ?? 94),
       fontFace: canvaFont(st.fontFamily || 'Grand Hotel'),
-      fontSize: pxToPt(st.size || 84),
+      fontSize: pxToPt(st.size || 79),
       bold: (st.weight || 400) >= 600,
       underline: st.underline ? { style: 'sng' } : undefined,
       color: c.color,
@@ -349,20 +348,20 @@ export async function buildCanvaPptx({
 
   // QR Code (picture layer on white rounded box)
   if (hl.qrCode?.visible !== false) {
-    const box = hl.qrCode || { x: 1048, y: 20, width: 140, height: 140 };
+    const box = hl.qrCode || { x: 1048, y: 17, width: 140, height: 140 };
     const qx = box.x ?? 1048;
-    const qy = box.y ?? 20;
+    const qy = box.y ?? 17;
     const qw = box.width ?? 140;
     const qh = box.height ?? 140;
 
-    slide.addShape(pptx.ShapeType.roundRect, {
+    // QR Code: sharp white square, like the Canva original (no rounding)
+    slide.addShape(pptx.ShapeType.rect, {
       x: pxToIn(qx),
       y: pxToIn(qy),
       w: pxToIn(qw),
       h: pxToIn(qh),
       fill: { color: 'FFFFFF' },
-      line: { type: 'none' },
-      rectRadius: 0.08
+      line: { type: 'none' }
     });
 
     let qrUrlOrData = t.assets?.qrImage || './assets/qr.png';
@@ -383,19 +382,19 @@ export async function buildCanvaPptx({
 
   // Brand Logo (picture layer)
   if (hl.logo?.visible !== false) {
-    const box = hl.logo || { x: 1200, y: 20, width: 192, height: 165 };
+    const box = hl.logo || { x: 1181, y: 0, width: 233, height: 197 };
     const logoData = await assetLoader(t.assets?.logoImage || './assets/logo.png');
     if (logoData) {
       slide.addImage({
         data: logoData,
-        x: pxToIn(box.x ?? 1200),
-        y: pxToIn(box.y ?? 20),
-        w: pxToIn(box.width ?? 192),
-        h: pxToIn(box.height ?? 165),
+        x: pxToIn(box.x ?? 1181),
+        y: pxToIn(box.y ?? 0),
+        w: pxToIn(box.width ?? 233),
+        h: pxToIn(box.height ?? 197),
         sizing: {
           type: 'contain',
-          w: pxToIn(box.width ?? 192),
-          h: pxToIn(box.height ?? 165)
+          w: pxToIn(box.width ?? 233),
+          h: pxToIn(box.height ?? 197)
         }
       });
     }
@@ -404,20 +403,22 @@ export async function buildCanvaPptx({
   // ---------------------------------------------------------------------------
   // 3. MAIN TABLE
   // ---------------------------------------------------------------------------
-  const tableX = geo.tableX ?? 48;
-  const tableY = geo.tableY ?? 240;
-  const tableW = geo.tableWidth ?? 1314;
-  const tableH = geo.tableHeight ?? 1705;
-  const headerH = geo.headerRowHeight ?? 92;
+  const tableX = geo.tableX ?? 50;
+  const tableY = geo.tableY ?? 238;
+  const tableW = geo.tableWidth ?? 1309;
+  const tableH = geo.tableHeight ?? 1690;
+  const headerH = geo.headerRowHeight ?? 90;
   const borderW = geo.tableBorderWidth ?? 4;
-  const borderCol = parseCssColor(geo.tableBorderColor || '#0a2050', '0A2050');
+  // Outer frame is light in Canva; internal dividers are navy.
+  const borderCol = parseCssColor(geo.tableBorderColor || '#e8ecf1', 'E8ECF1');
+  const dividerCol = parseCssColor(geo.tableDividerColor || geo.tableBorderColor || '#041f4b', '041F4B');
   const innerW = geo.tableInnerDividerWidth ?? 2;
   const innerCol = parseCssColor(geo.tableInnerDividerColor || 'rgba(255, 255, 255, 0.6)', 'FFFFFF');
 
   const wDay = geo.columnWidths?.day ?? 202;
-  const wTopic = geo.columnWidths?.topic ?? 632;
+  const wTopic = geo.columnWidths?.topic ?? 630;
   const wPlace = geo.columnWidths?.place ?? 246;
-  const wTime = geo.columnWidths?.time ?? 234;
+  const wTime = geo.columnWidths?.time ?? 231;
 
   const xDay = tableX;
   const xTopic = xDay + wDay;
@@ -425,7 +426,7 @@ export async function buildCanvaPptx({
   const xTime = xPlace + wPlace;
 
   // Header Row Background
-  const headerBg = parseCssColor(t.fills?.tableHeaderBg || '#dfc274', 'DFC274');
+  const headerBg = parseCssColor(t.fills?.tableHeaderBg || '#e0c274', 'E0C274');
   slide.addShape(pptx.ShapeType.rect, {
     x: pxToIn(tableX),
     y: pxToIn(tableY),
@@ -443,7 +444,7 @@ export async function buildCanvaPptx({
     { label: 'Time', x: xTime, w: wTime }
   ];
   const hlStyle = ts.headerLabels || {};
-  const hlColor = parseCssColor(hlStyle.color || '#001848', '001848');
+  const hlColor = parseCssColor(hlStyle.color || '#041f4b', '041F4B');
 
   headerCols.forEach((col) => {
     slide.addText(col.label, {
@@ -452,7 +453,7 @@ export async function buildCanvaPptx({
       w: pxToIn(col.w),
       h: pxToIn(headerH),
       fontFace: canvaFont(hlStyle.fontFamily || 'Lilita One'),
-      fontSize: pxToPt(hlStyle.size || 70),
+      fontSize: pxToPt(hlStyle.size || 66),
       bold: (hlStyle.weight || 400) >= 600,
       underline: hlStyle.underline ? { style: 'sng' } : undefined,
       color: hlColor.color,
@@ -465,12 +466,12 @@ export async function buildCanvaPptx({
 
   // Subject color helper (matching SchedulePage.jsx)
   const subjectColorMap = {
-    biochemistry: '#c0f080',
-    histology: '#f0b0d0',
-    physiology: '#90f0e0',
-    anatomy: '#a01040',
-    communication: '#f0e0a0',
-    radiology: '#d0c0f0'
+    biochemistry: '#c1ff72',
+    histology: '#ffc5e1',
+    physiology: '#9cffe4',
+    anatomy: '#aa0c3b',
+    communication: '#e0c274',
+    radiology: '#86df74'
   };
   subjects.forEach(s => {
     if (s && s.name) {
@@ -509,8 +510,30 @@ export async function buildCanvaPptx({
 
   const totalWeight = weightedDayRows.reduce((sum, r) => sum + r.computedWeight, 0) || 1;
   const tableBodyHeight = tableH - headerH;
-  const dayCellBg = parseCssColor(t.fills?.dayCellBg || '#acb7c2', 'ACB7C2');
+  const dayCellBg = parseCssColor(t.fills?.dayCellBg || '#acb6c3', 'ACB6C3');
   const contentCellBg = parseCssColor(t.fills?.contentCellBg || 'rgba(154, 172, 196, 0.83)', '9AACC4');
+
+  // Table body panel: Canva fills the Topic/Place/Time body area with a
+  // white silk texture at 53% opacity over the starry background. Draw it
+  // once behind the rows; the per-row flat content rects are then skipped
+  // so the texture shows through (flat fill is the fallback if the image
+  // cannot be loaded).
+  let panelImageData = null;
+  const panelImage = t.fills?.contentCellBgImage || '';
+  const panelOpacity = t.fills?.contentCellBgImageOpacity ?? 0.53;
+  if (panelImage) {
+    panelImageData = await assetLoader(panelImage);
+  }
+  if (panelImageData) {
+    slide.addImage({
+      data: panelImageData,
+      x: pxToIn(xTopic),
+      y: pxToIn(tableY + headerH),
+      w: pxToIn(wTopic + wPlace + wTime),
+      h: pxToIn(tableBodyHeight),
+      transparency: Math.round((1 - panelOpacity) * 100)
+    });
+  }
 
   let currentY = tableY + headerH;
   const rowRects = [];
@@ -524,7 +547,8 @@ export async function buildCanvaPptx({
 
     rowRects.push({ y: rowY, h: dayHeight, isLeave: !!row.isLeave, isLastDay });
 
-    // Cell Backgrounds
+    // Cell Backgrounds (day column is solid; content columns show the
+    // silk panel image when loaded, else the flat fill)
     slide.addShape(pptx.ShapeType.rect, {
       x: pxToIn(xDay),
       y: pxToIn(rowY),
@@ -534,23 +558,25 @@ export async function buildCanvaPptx({
       line: { type: 'none' }
     });
 
-    slide.addShape(pptx.ShapeType.rect, {
-      x: pxToIn(xTopic),
-      y: pxToIn(rowY),
-      w: pxToIn(wTopic + wPlace + wTime),
-      h: pxToIn(dayHeight),
-      fill: { color: contentCellBg.color, transparency: contentCellBg.transparency },
-      line: { type: 'none' }
-    });
+    if (!panelImageData) {
+      slide.addShape(pptx.ShapeType.rect, {
+        x: pxToIn(xTopic),
+        y: pxToIn(rowY),
+        w: pxToIn(wTopic + wPlace + wTime),
+        h: pxToIn(dayHeight),
+        fill: { color: contentCellBg.color, transparency: contentCellBg.transparency },
+        line: { type: 'none' }
+      });
+    }
 
     // Column 1: Day Name + Date
     const dayNameDisplay = cf.dayNameFormat === 'short' ? row.weekdayShort : row.weekdayFull;
     const dateDisplay = formatDateWithFormat(row.date || row.dateStr, cf.dateFormat);
-    const baseDaySize = ts.dayText?.size || 38;
-    const dayFontSize = dayNameDisplay.length > 7 ? Math.min(baseDaySize, 34) : baseDaySize;
-    const dateFontSize = ts.dayDate?.size || Math.round(dayFontSize * 0.8);
-    const dayTextCol = parseCssColor(ts.dayText?.color || '#001848', '001848');
-    const dayDateCol = parseCssColor(ts.dayDate?.color || ts.dayText?.color || '#001848', '001848');
+    const baseDaySize = ts.dayText?.size || 40;
+    const dayFontSize = dayNameDisplay.length > 7 ? Math.min(baseDaySize, 35) : baseDaySize;
+    const dateFontSize = ts.dayDate?.size || Math.round(dayFontSize * 0.72);
+    const dayTextCol = parseCssColor(ts.dayText?.color || '#041f4b', '041F4B');
+    const dayDateCol = parseCssColor(ts.dayDate?.color || ts.dayText?.color || '#041f4b', '041F4B');
 
     const dayRuns = [
       {
@@ -609,14 +635,14 @@ export async function buildCanvaPptx({
     } else if (row.isOff) {
       // Case B: OFF Day
       const offSt = ts.offText || {};
-      const offCol = parseCssColor(offSt.color || '#001848', '001848');
+      const offCol = parseCssColor(offSt.color || '#041f4b', '041F4B');
       slide.addText(cf.specialTexts?.off || 'OFF', {
         x: pxToIn(xTopic + 12),
         y: pxToIn(rowY + 4),
         w: pxToIn(wTopic - 24),
         h: pxToIn(dayHeight - 8),
-        fontFace: canvaFont(offSt.fontFamily || 'Lilita One'),
-        fontSize: pxToPt(offSt.size || 62),
+        fontFace: canvaFont(offSt.fontFamily || 'Fredoka'),
+        fontSize: pxToPt(offSt.size || 50),
         bold: (offSt.weight || 400) >= 600,
         underline: offSt.underline ? { style: 'sng' } : undefined,
         color: offCol.color,
@@ -639,80 +665,103 @@ export async function buildCanvaPptx({
           addHLineRect(slide, pptx, pxToIn(xTime), pxToIn(slotY), pxToIn(wTime), innerCol.color, innerCol.transparency, pxToPt(innerW));
         }
 
-        // Topic Cell: Title line + Topics
+        // Topic Cell: Title line + Topics.
+        // Recorded sessions (e.g. Communication) appear in Canva as a bare
+        // subject word — no "= Type >" prefix — at place-text size.
+        const isRecordedSession = session.status === 'recorded';
         const prefixGlyph = cf.titleGlyphs?.prefix || '=';
-        const prefixCol = parseCssColor(cf.titleGlyphs?.prefixColor || ts.dayText?.color || '#001848', '001848');
+        const prefixCol = parseCssColor(cf.titleGlyphs?.prefixColor || ts.dayText?.color || '#041f4b', '041F4B');
         const separatorGlyph = cf.titleGlyphs?.separator || '>';
         const separatorCol = parseCssColor(cf.titleGlyphs?.separatorColor || '#000000', '000000');
         const typeLabel = getTypeLabel(session.type, session.number);
-        const typeCol = parseCssColor(ts.sessionType?.color || '#d6c070', 'D6C070');
+        const typeCol = parseCssColor(ts.sessionType?.color || '#e0c274', 'E0C274');
         const subjCol = parseCssColor(getSubjectColor(session.subject), 'D9D9D9');
 
-        const baseTitleSize = ts.sessionType?.size || 41;
-        const titleScale = estimateTitleScale(prefixGlyph, typeLabel, separatorGlyph, session.subject);
-        const activeTitlePt = pxToPt(Math.round(baseTitleSize * titleScale));
+        const baseTitleSize = ts.sessionType?.size || 39;
+        const titleScale = isRecordedSession ? 1 : estimateTitleScale(prefixGlyph, typeLabel, separatorGlyph, session.subject);
+        const activeTitlePt = isRecordedSession
+          ? pxToPt(ts.placeText?.size || 50)
+          : pxToPt(Math.round(baseTitleSize * titleScale));
         const titleFont = canvaFont(ts.sessionType?.fontFamily || 'Fredoka');
         const titleBold = (ts.sessionType?.weight || 600) >= 600;
         const subjFont = canvaFont(ts.sessionSubject?.fontFamily || titleFont);
         const subjBold = (ts.sessionSubject?.weight || ts.sessionType?.weight || 600) >= 600;
 
         const hasTopics = Array.isArray(session.topics) && session.topics.length > 0;
-        const sessionRuns = [
-          {
-            text: `${prefixGlyph} `,
-            options: {
-              fontFace: titleFont,
-              fontSize: activeTitlePt,
-              bold: titleBold,
-              color: prefixCol.color
+        const sessionRuns = isRecordedSession
+          ? [
+            {
+              text: session.subject || '',
+              options: {
+                fontFace: subjFont,
+                fontSize: activeTitlePt,
+                bold: subjBold,
+                color: subjCol.color,
+                breakLine: hasTopics
+              }
             }
-          },
-          {
-            text: typeLabel,
-            options: {
-              fontFace: titleFont,
-              fontSize: activeTitlePt,
-              bold: titleBold,
-              color: typeCol.color,
-              underline: ts.sessionType?.underline !== false ? { style: 'sng', color: typeCol.color } : undefined
+          ]
+          : [
+            {
+              text: `${prefixGlyph} `,
+              options: {
+                fontFace: titleFont,
+                fontSize: activeTitlePt,
+                bold: titleBold,
+                color: prefixCol.color
+              }
+            },
+            {
+              text: typeLabel,
+              options: {
+                fontFace: titleFont,
+                fontSize: activeTitlePt,
+                bold: titleBold,
+                color: typeCol.color,
+                underline: ts.sessionType?.underline !== false ? { style: 'sng', color: typeCol.color } : undefined
+              }
+            },
+            {
+              text: ` ${separatorGlyph} `,
+              options: {
+                fontFace: titleFont,
+                fontSize: activeTitlePt,
+                bold: titleBold,
+                color: separatorCol.color
+              }
+            },
+            {
+              text: session.subject || '',
+              options: {
+                fontFace: subjFont,
+                fontSize: activeTitlePt,
+                bold: subjBold,
+                color: subjCol.color,
+                breakLine: hasTopics
+              }
             }
-          },
-          {
-            text: ` ${separatorGlyph} `,
-            options: {
-              fontFace: titleFont,
-              fontSize: activeTitlePt,
-              bold: titleBold,
-              color: separatorCol.color
-            }
-          },
-          {
-            text: session.subject || '',
-            options: {
-              fontFace: subjFont,
-              fontSize: activeTitlePt,
-              bold: subjBold,
-              color: subjCol.color,
-              breakLine: hasTopics
-            }
-          }
-        ];
+          ];
 
         if (hasTopics) {
-          const topicColor = parseCssColor(ts.topicLine?.color || '#001848', '001848');
-          const topicFont = canvaFont(ts.topicLine?.fontFamily || 'Arimo');
-          const topicBold = (ts.topicLine?.weight || 700) >= 600;
+          const topicColor = parseCssColor(ts.topicLine?.color || '#041f4b', '041F4B');
+          const topicFont = canvaFont(ts.topicLine?.fontFamily || 'Fredoka');
+          const topicBold = (ts.topicLine?.weight || 600) >= 600;
           const topicUnderlined = ts.topicLine?.underline !== false;
-          const baseTopicSize = ts.topicLine?.size || 26;
+          const baseTopicSize = ts.topicLine?.size || 28;
 
           session.topics.forEach((tItem, tIdx) => {
             const text = typeof tItem === 'object' && tItem !== null
               ? `${tItem.label ? tItem.label + ': ' : ''}${tItem.text}`
               : String(tItem || '');
+            // A recorded session whose topic just repeats its subject
+            // shows no topic line in Canva.
+            if (isRecordedSession && String(text).trim().toLowerCase() === String(session.subject || '').trim().toLowerCase()) {
+              return;
+            }
             const topicFontSize = text.length > 55
-              ? Math.min(baseTopicSize, 22)
+              ? Math.min(baseTopicSize, 23)
               : text.length > 35
-              ? Math.min(baseTopicSize, 24)
+              ? Math.min(baseTopicSize, 25)
               : baseTopicSize;
 
             sessionRuns.push({
@@ -739,21 +788,21 @@ export async function buildCanvaPptx({
           margin: 0
         });
 
-        // Time Cell
+        // Time Cell (Canva leaves it empty for recorded sessions)
         const isRecorded = session.status === 'recorded';
         const timeDisplay = isRecorded
-          ? (cf.specialTexts?.recordedTime || '—')
+          ? (cf.specialTexts?.recordedTime ?? '')
           : formatTimeWithFormat(session.start, session.end, cf.timeFormat);
-        const timeCol = parseCssColor(ts.timeText?.color || '#001848', '001848');
+        const timeCol = parseCssColor(ts.timeText?.color || '#041f4b', '041F4B');
 
         slide.addText(timeDisplay, {
           x: pxToIn(xTime + 8),
           y: pxToIn(slotY + 2),
           w: pxToIn(wTime - 16),
           h: pxToIn(slotH - 4),
-          fontFace: canvaFont(ts.timeText?.fontFamily || 'Lilita One'),
-          fontSize: pxToPt(ts.timeText?.size || 46),
-          bold: (ts.timeText?.weight || 400) >= 600,
+          fontFace: canvaFont(ts.timeText?.fontFamily || 'Fredoka'),
+          fontSize: pxToPt(ts.timeText?.size || 44),
+          bold: (ts.timeText?.weight || 600) >= 600,
           underline: ts.timeText?.underline ? { style: 'sng' } : undefined,
           color: timeCol.color,
           align: 'center',
@@ -770,17 +819,22 @@ export async function buildCanvaPptx({
           addHLineRect(slide, pptx, pxToIn(xPlace), pxToIn(placeY), pxToIn(wPlace), innerCol.color, innerCol.transparency, pxToPt(innerW));
         }
 
-        const isRecordedGroup = group.place === (cf.specialTexts?.recordedPlace || 'Recorded');
+        const isRecordedGroup = group.status === 'recorded'
+          || group.place === (cf.specialTexts?.recordedPlace || 'recorded')
+          || (typeof group.place === 'string' && group.place.toLowerCase() === 'recorded');
         const activeStyle = (isRecordedGroup ? ts.recordedText : ts.placeText) || {};
-        const placeCol = parseCssColor(activeStyle.color || '#001848', '001848');
+        const placeCol = parseCssColor(activeStyle.color || '#041f4b', '041F4B');
+        const placeDisplay = isRecordedGroup
+          ? (cf.specialTexts?.recordedPlace ?? 'recorded')
+          : group.place;
 
-        slide.addText(group.place || '', {
+        slide.addText(placeDisplay || '', {
           x: pxToIn(xPlace + 8),
           y: pxToIn(placeY + 2),
           w: pxToIn(wPlace - 16),
           h: pxToIn(groupH - 4),
           fontFace: canvaFont(activeStyle.fontFamily || 'Fredoka'),
-          fontSize: pxToPt(activeStyle.size || 53),
+          fontSize: pxToPt(activeStyle.size || 50),
           bold: (activeStyle.weight || 600) >= 600,
           underline: activeStyle.underline ? { style: 'sng' } : undefined,
           color: placeCol.color,
@@ -793,17 +847,17 @@ export async function buildCanvaPptx({
       });
     }
 
-    // Bottom-right page number in last day row
+    // Bottom-right page number in last day row. Canva uses its neutral
+    // sans (CanvaSans) at ~34px, black — Arimo maps to Open Sans here.
     if (isLastDay && t.footer?.showPageNumber !== false) {
-      const pageNumCol = parseCssColor(ts.timeText?.color || '#001848', '001848');
       slide.addText(String(pageNumber), {
         x: pxToIn(xTime),
-        y: pxToIn(rowY + dayHeight - 36),
+        y: pxToIn(rowY + dayHeight - 40),
         w: pxToIn(wTime - 12),
-        h: pxToIn(28),
-        fontFace: canvaFont(ts.timeText?.fontFamily || 'Lilita One'),
-        fontSize: pxToPt(24),
-        color: pageNumCol.color,
+        h: pxToIn(32),
+        fontFace: canvaFont('Arimo'),
+        fontSize: pxToPt(34),
+        color: '000000',
         align: 'right',
         valign: 'bottom',
         margin: 0
@@ -816,28 +870,28 @@ export async function buildCanvaPptx({
   // ---------------------------------------------------------------------------
   const borderPt = pxToPt(borderW);
 
-  // Horizontal line below header
-  addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(tableY + headerH), pxToIn(tableW), borderCol.color, borderCol.transparency, borderPt);
+  // Horizontal line below header (internal divider: navy)
+  addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(tableY + headerH), pxToIn(tableW), dividerCol.color, dividerCol.transparency, borderPt);
 
-  // Horizontal lines between day rows
+  // Horizontal lines between day rows (internal dividers: navy)
   rowRects.forEach((r) => {
     if (!r.isLastDay) {
-      addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(r.y + r.h), pxToIn(tableW), borderCol.color, borderCol.transparency, borderPt);
+      addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(r.y + r.h), pxToIn(tableW), dividerCol.color, dividerCol.transparency, borderPt);
     }
   });
 
   // Vertical column dividers (header + each row, skipping Topic|Place divider on Leave rows)
   // Always draw Day|Topic and Place|Time for full table height
   [xTopic, xTime].forEach((colX) => {
-    addVLineRect(slide, pptx, pxToIn(colX), pxToIn(tableY), pxToIn(tableH), borderCol.color, borderCol.transparency, borderPt);
+    addVLineRect(slide, pptx, pxToIn(colX), pxToIn(tableY), pxToIn(tableH), dividerCol.color, dividerCol.transparency, borderPt);
   });
 
   // Topic|Place divider in header
-  addVLineRect(slide, pptx, pxToIn(xPlace), pxToIn(tableY), pxToIn(headerH), borderCol.color, borderCol.transparency, borderPt);
+  addVLineRect(slide, pptx, pxToIn(xPlace), pxToIn(tableY), pxToIn(headerH), dividerCol.color, dividerCol.transparency, borderPt);
   // Topic|Place divider in each non-leave row
   rowRects.forEach((r) => {
     if (!r.isLeave) {
-      addVLineRect(slide, pptx, pxToIn(xPlace), pxToIn(r.y), pxToIn(r.h), borderCol.color, borderCol.transparency, borderPt);
+      addVLineRect(slide, pptx, pxToIn(xPlace), pxToIn(r.y), pxToIn(r.h), dividerCol.color, dividerCol.transparency, borderPt);
     }
   });
 
@@ -855,12 +909,12 @@ export async function buildCanvaPptx({
   const footerSt = ts.footerText || {};
   const footerCol = parseCssColor(footerSt.color || '#ffffff', 'FFFFFF');
   const footerFont = canvaFont(footerSt.fontFamily || 'Grand Hotel');
-  const footerPt = pxToPt(footerSt.size || 48);
+  const footerPt = pxToPt(footerSt.size || 47);
   const footerBold = (footerSt.weight || 400) >= 600;
 
   slide.addText(footerLeftText, {
-    x: pxToIn(48),
-    y: pxToIn(1952),
+    x: pxToIn(50),
+    y: pxToIn(1946),
     w: pxToIn(650),
     h: pxToIn(42),
     fontFace: footerFont,
@@ -874,8 +928,8 @@ export async function buildCanvaPptx({
   });
 
   slide.addText(footerRightText, {
-    x: pxToIn(1414 - 52 - 650),
-    y: pxToIn(1952),
+    x: pxToIn(1414 - 46 - 650),
+    y: pxToIn(1946),
     w: pxToIn(650),
     h: pxToIn(42),
     fontFace: footerFont,

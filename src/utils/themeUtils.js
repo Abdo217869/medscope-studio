@@ -201,6 +201,7 @@ export function mergeThemeWithDefaults(incomingTheme = {}) {
   if (incomingTheme.pageSize) merged.geometry.pageSize = incomingTheme.pageSize;
   if (incomingTheme.tableBorderWidth !== undefined) merged.geometry.tableBorderWidth = incomingTheme.tableBorderWidth;
   if (incomingTheme.tableBorderColor) merged.geometry.tableBorderColor = incomingTheme.tableBorderColor;
+  if (incomingTheme.tableDividerColor) merged.geometry.tableDividerColor = incomingTheme.tableDividerColor;
   if (incomingTheme.tableInnerDividerWidth !== undefined) merged.geometry.tableInnerDividerWidth = incomingTheme.tableInnerDividerWidth;
   if (incomingTheme.tableInnerDividerColor) merged.geometry.tableInnerDividerColor = incomingTheme.tableInnerDividerColor;
 
@@ -291,6 +292,7 @@ export function mergeThemeWithDefaults(incomingTheme = {}) {
     contentCellBg: { get() { return this.fills.contentCellBg; }, set(v) { this.fills.contentCellBg = v; }, enumerable: true },
     tableBorderWidth: { get() { return this.geometry.tableBorderWidth; }, set(v) { this.geometry.tableBorderWidth = v; }, enumerable: true },
     tableBorderColor: { get() { return this.geometry.tableBorderColor; }, set(v) { this.geometry.tableBorderColor = v; }, enumerable: true },
+    tableDividerColor: { get() { return this.geometry.tableDividerColor; }, set(v) { this.geometry.tableDividerColor = v; }, enumerable: true },
     tableInnerDividerWidth: { get() { return this.geometry.tableInnerDividerWidth; }, set(v) { this.geometry.tableInnerDividerWidth = v; }, enumerable: true },
     tableInnerDividerColor: { get() { return this.geometry.tableInnerDividerColor; }, set(v) { this.geometry.tableInnerDividerColor = v; }, enumerable: true },
 
@@ -355,24 +357,28 @@ export function resetThemeGroup(currentTheme, groupKey) {
 }
 
 /**
- * Canva default font configuration mapping (canvas px = Canva pt x 1.78)
+ * Canva default font configuration mapping. Values measured from the real
+ * Canva original (design DAHU6ZmsMsk, "Copy of EGU section Template"):
+ * Canva px x 1.2596 = app px (1123px Canva page -> 1414px app canvas).
+ * Fredoka One / Lilita One / Grand Hotel / Poppins names verified from the
+ * design's own PDF export (embedded fonts).
  */
 export const CANVA_FONT_DEFAULTS = {
-  sessionType: { fontFamily: 'Fredoka', size: 41, weight: 600, underline: true },
-  sessionSubject: { fontFamily: 'Fredoka', size: 41, weight: 600, underline: false },
-  topicLine: { fontFamily: 'Arimo', size: 26, weight: 700, underline: true },
-  headerLabels: { fontFamily: 'Lilita One', size: 70, weight: 400 },
-  placeText: { fontFamily: 'Fredoka', size: 53, weight: 600 },
-  dayText: { fontFamily: 'Lilita One', size: 38, weight: 400 },
-  dayDate: { fontFamily: 'Lilita One', size: 30, weight: 400 },
-  timeText: { fontFamily: 'Lilita One', size: 46, weight: 400 },
-  offText: { fontFamily: 'Lilita One', size: 62, weight: 400 },
-  termLabel: { fontFamily: 'Poppins', size: 41, weight: 700 },
-  moduleTitle: { fontFamily: 'Poppins', size: 108, weight: 800 },
-  weekLabel: { fontFamily: 'Grand Hotel', size: 96, weight: 400 },
-  sectionLabel: { fontFamily: 'Grand Hotel', size: 84, weight: 400 },
-  footerText: { fontFamily: 'Grand Hotel', size: 48, weight: 400 },
-  recordedText: { fontFamily: 'Fredoka', size: 53, weight: 600 },
+  sessionType: { fontFamily: 'Fredoka', size: 39, weight: 600, underline: true },
+  sessionSubject: { fontFamily: 'Fredoka', size: 39, weight: 600, underline: false },
+  topicLine: { fontFamily: 'Fredoka', size: 28, weight: 600, underline: true },
+  headerLabels: { fontFamily: 'Lilita One', size: 66, weight: 400 },
+  placeText: { fontFamily: 'Fredoka', size: 50, weight: 600 },
+  dayText: { fontFamily: 'Lilita One', size: 40, weight: 400 },
+  dayDate: { fontFamily: 'Lilita One', size: 29, weight: 400 },
+  timeText: { fontFamily: 'Fredoka', size: 44, weight: 600 },
+  offText: { fontFamily: 'Fredoka', size: 50, weight: 600 },
+  termLabel: { fontFamily: 'Poppins', size: 39, weight: 700 },
+  moduleTitle: { fontFamily: 'Poppins', size: 111, weight: 800 },
+  weekLabel: { fontFamily: 'Grand Hotel', size: 107, weight: 400 },
+  sectionLabel: { fontFamily: 'Grand Hotel', size: 79, weight: 400 },
+  footerText: { fontFamily: 'Grand Hotel', size: 47, weight: 400 },
+  recordedText: { fontFamily: 'Fredoka', size: 50, weight: 600 },
   leaveText: { fontFamily: 'Lilita One', size: 54, weight: 400 }
 };
 

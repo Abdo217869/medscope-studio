@@ -279,7 +279,7 @@ async function runTests() {
     const subjectText = (await sessionSubjectEl.textContent()).trim();
     const topicText = (await topicLineEl.textContent()).trim();
 
-    assert.strictEqual(typeText, 'Prac 1', `Type should be "Prac 1", got "${typeText}"`);
+    assert.strictEqual(typeText, 'Practical.1', `Type should be "Practical.1", got "${typeText}"`);
     assert.strictEqual(subjectText, 'Anatomy', `Subject should be "Anatomy", got "${subjectText}"`);
     assert.strictEqual(topicText, '(Mandible and normal lateralis)', `Topic should be "(Mandible and normal lateralis)", got "${topicText}"`);
     console.log(`✓ Rendered session shows "${typeText} > ${subjectText}" with topic "${topicText}"!`);
