@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Upload, Sparkles, Download, Check, Copy, ArrowRight, FileText, Globe, Folder } from 'lucide-preact';
+import { Upload, Sparkles, Download, Check, Copy, ArrowRight, FileText, Globe, Folder, Archive } from 'lucide-preact';
 import prompt1Text from '../content/prompt-1-format.txt?raw';
 import prompt2Text from '../content/prompt-2-json.txt?raw';
 
@@ -23,7 +23,9 @@ export function EmptyState({
   onLoadSample,
   onOpenCanvas,
   onCopyPrompt1,
-  onCopyPrompt2
+  onCopyPrompt2,
+  onOpenSavedExports,
+  savedExportsCount = 0
 }) {
   const [copied1, setCopied1] = useState(false);
   const [copied2, setCopied2] = useState(false);
@@ -99,6 +101,18 @@ export function EmptyState({
           >
             <FileText className="w-4 h-4 text-[#ffb347]" />
             <span>{isAr ? 'العودة لجدول المحاضرات' : 'Open Timetable'}</span>
+          </button>
+        )}
+
+        {onOpenSavedExports && (
+          <button
+            type="button"
+            data-testid="empty-saved-exports-btn"
+            onClick={onOpenSavedExports}
+            className="btn-ghost-pill w-full sm:w-auto text-sm px-5 py-2.5 font-medium flex items-center justify-center gap-2"
+          >
+            <Archive className="w-4 h-4 text-[#ffb347]" />
+            <span>{isAr ? 'التصديرات المحفوظة' : 'Saved exports'}{savedExportsCount > 0 ? ` (${savedExportsCount})` : ''}</span>
           </button>
         )}
       </div>

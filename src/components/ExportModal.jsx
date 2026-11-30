@@ -10,7 +10,10 @@ import {
   FolderArchive,
   Image,
   Printer,
-  Sparkles
+  Sparkles,
+  Globe,
+  Lock,
+  Archive
 } from 'lucide-preact';
 import {
   buildFilename,
@@ -101,7 +104,9 @@ export function ExportModal({
   onApplyAllTextReviewFixes,
   onUndoTextReviewFix,
   canUndoTextReviewFix,
-  onVerifyAllPages
+  onVerifyAllPages,
+  onOpenSavedExports,
+  firebaseConfigured = false
 }) {
   if (!isOpen) return null;
 
@@ -157,6 +162,17 @@ export function ExportModal({
       return true;
     }
   });
+
+  // Saved exports visibility: 'local' (default, this browser only) or
+  // 'public' (everyone with the link can view and edit). Remembered.
+  const [visibility, setVisibility] = useState(() => {
+    try {
+      const val = localStorage.getItem('medscope_export_visibility');
+      return val === 'public' ? 'public' : 'local';
+    } catch (e) {
+      return 'local';
+    }
+  });
   const [exportError, setExportError] = useState('');
 
   // Persist format choice
@@ -195,6 +211,13 @@ export function ExportModal({
     setSaveProjectFile(checked);
     try {
       localStorage.setItem('medscope_export_save_project_file', String(checked));
+    } catch (e) {}
+  };
+
+  const handleVisibilityChange = (val) => {
+    setVisibility(val);
+    try {
+      localStorage.setItem('medscope_export_visibility', val);
     } catch (e) {}
   };
 
@@ -442,6 +465,7 @@ export function ExportModal({
         includeValidationReport,
         includeOffDays,
         saveProjectFile,
+        visibility,
         validationReportText: buildValidationReportText()
       });
     } catch (err) {
@@ -865,6 +889,67 @@ export function ExportModal({
                 </div>
               </div>
             </label>
+          </div>
+
+          {/* Save this export: local vs public + saved exports library */}
+          <div className="p-3 rounded-xl bg-[var(--surface-2)]/50 border border-[var(--border)] space-y-2">
+            <label className="block text-[11px] font-semibold text-[var(--gold)] uppercase tracking-wider">
+              Save this export
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-[var(--surface)] border border-[var(--border)] cursor-pointer min-h-[44px]">
+                <input
+                  type="radio"
+                  name="exportVisibility"
+                  value="local"
+                  checked={visibility === 'local'}
+                  onChange={() => handleVisibilityChange('local')}
+                  className="accent-[var(--gold)] cursor-pointer"
+                />
+                <Lock className="w-4 h-4 text-[#90f0e0] shrink-0" />
+                <div>
+                  <div className="font-semibold text-xs text-[var(--text)]">Local only</div>
+                  <div className="text-[10px] text-[var(--muted)]">Saved in this browser, reopen it later</div>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-[var(--surface)] border border-[var(--border)] cursor-pointer min-h-[44px]">
+                <input
+                  type="radio"
+                  name="exportVisibility"
+                  value="public"
+                  data-testid="export-visibility-public"
+                  checked={visibility === 'public'}
+                  onChange={() => handleVisibilityChange('public')}
+                  className="accent-[var(--gold)] cursor-pointer"
+                />
+                <Globe className="w-4 h-4 text-[#ffb347] shrink-0" />
+                <div>
+                  <div className="font-semibold text-xs text-[var(--text)]">Public</div>
+                  <div className="text-[10px] text-[var(--muted)]">Anyone with the link can view and edit it</div>
+                </div>
+              </label>
+            </div>
+            {visibility === 'public' && !firebaseConfigured && (
+              <div
+                data-testid="public-sharing-setup-warning"
+                className="p-2.5 rounded-lg bg-[#f0b050]/10 border border-[#f0b050]/30 text-[#f0b050] text-[11px] flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Public sharing needs Firebase setup first (free, see Saved exports). Until then this export will be saved locally only.
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              data-testid="saved-exports-open-btn"
+              onClick={() => onOpenSavedExports && onOpenSavedExports()}
+              className="w-full min-h-[40px] px-3 py-2 rounded-xl border font-semibold text-center transition flex items-center justify-center gap-2 bg-[var(--surface-2)]/60 border-[var(--border)] text-[var(--text)] hover:border-[var(--gold)]/60"
+            >
+              <Archive className="w-4 h-4 text-[var(--gold)] shrink-0" />
+              <span>View saved exports</span>
+            </button>
           </div>
 
           {/* Plain-language message and button if browser blocked second download */}

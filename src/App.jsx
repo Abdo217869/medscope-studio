@@ -9,6 +9,7 @@ import { LivePreview } from './components/LivePreview';
 import { SchedulePage } from './components/SchedulePage';
 import { ThemePanel } from './components/ThemePanel';
 import { ExportModal } from './components/ExportModal';
+import { SavedExportsModal } from './components/SavedExportsModal';
 import { SetupModal } from './components/SetupModal';
 import { ImportModal } from './components/ImportModal';
 import { ProjectsModal } from './components/ProjectsModal';
@@ -53,6 +54,27 @@ import {
   downloadBlob
 } from './utils/exportPdf';
 import { exportCanvaPptx } from './utils/exportCanvaPptx';
+import {
+  describeScope,
+  buildSavedExportRecord,
+  reconstructSchedule,
+  saveSavedExport,
+  listSavedExports,
+  getSavedExport,
+  deleteSavedExport,
+  sharedProjectTooLarge
+} from './utils/savedExports';
+import {
+  loadFirebaseConfig,
+  saveFirebaseConfigLocal,
+  clearFirebaseConfigLocal,
+  parseFirebaseConfig,
+  createSharedExport,
+  getSharedExport,
+  updateSharedExport,
+  buildShareUrl,
+  parseSharedHash
+} from './utils/firebaseShare';
 
 export function App() {
   // Mobile breakpoint detector (< 768px)
@@ -185,6 +207,17 @@ export function App() {
   const [exportNotice, setExportNotice] = useState('');
   const [exportProgress, setExportProgress] = useState({ percent: 0, status: '' });
   const [pendingProjectFile, setPendingProjectFile] = useState(null);
+
+  // Saved exports library (IndexedDB) + public sharing state
+  const [isSavedExportsOpen, setIsSavedExportsOpen] = useState(false);
+  const [savedExports, setSavedExports] = useState([]);
+  const [savedExportsLoading, setSavedExportsLoading] = useState(false);
+  const [firebaseConfigured, setFirebaseConfigured] = useState(false);
+  // Active public-editing session: { id, name, projectId } — edits to the
+  // active project sync back to the shared Firestore document.
+  const [sharedSession, setSharedSession] = useState(null);
+  const sharedSyncRef = useRef({ timer: null, lastHash: '' });
+  const loadedSharedIdRef = useRef(null);
   const [offscreenParams, setOffscreenParams] = useState(null);
   const [selectedPreset, setSelectedPreset] = useState('GIT');
 
@@ -373,6 +406,8 @@ export function App() {
 
     setActiveProjectId(targetId);
     setActiveProjId(targetId);
+    // Leaving the shared project ends the public-editing session.
+    if (sharedSession && sharedSession.projectId !== targetId) setSharedSession(null);
     const targetSched = needsSectionMigration(target.schedule) ? migrateSectionModel(target.schedule) : target.schedule;
     setSchedule(targetSched);
     setTheme(target.theme);
@@ -410,6 +445,9 @@ export function App() {
 
     // 2. Create new project in library
     setReviewUndoBackup(null);
+    // A brand-new project is never the shared one (opening a shared saved
+    // export re-establishes the session right after this call).
+    setSharedSession(null);
     const schedToCreate = customSchedule || DEFAULT_SCHEDULE;
     const finalSched = needsSectionMigration(schedToCreate) ? migrateSectionModel(schedToCreate) : schedToCreate;
     const newProj = createProject({
@@ -703,6 +741,254 @@ export function App() {
     return await renderElementToImage(targetNode, renderOptions);
   };
 
+  // ------------------------------------------------------------------
+  // Saved exports (local IndexedDB library + optional public sharing)
+  // ------------------------------------------------------------------
+
+  const reloadSavedExports = async () => {
+    setSavedExportsLoading(true);
+    try {
+      setSavedExports(await listSavedExports());
+    } catch (e) {
+      console.warn('Failed to load saved exports:', e);
+      setSavedExports([]);
+    } finally {
+      setSavedExportsLoading(false);
+    }
+  };
+
+  // Load the library + Firebase status once on mount.
+  useEffect(() => {
+    reloadSavedExports();
+    loadFirebaseConfig().then(cfg => setFirebaseConfigured(!!cfg)).catch(() => {});
+  }, []);
+
+  const getExportVisibilityPref = () => {
+    try {
+      return localStorage.getItem('medscope_export_visibility') === 'public' ? 'public' : 'local';
+    } catch (e) {
+      return 'local';
+    }
+  };
+
+  // Publish a local record to Firestore. Returns the updated record.
+  const publishRecord = async (record) => {
+    const config = await loadFirebaseConfig();
+    if (!config) throw new Error('Firebase is not configured — see Saved exports setup');
+    if (sharedProjectTooLarge(record.project)) {
+      throw new Error('This project is too large to share publicly (over ~900 KB)');
+    }
+    const { id } = await createSharedExport(fetch, config, record);
+    const updated = { ...record, sharedId: id, updatedAt: Date.now() };
+    await saveSavedExport(updated);
+    setSavedExports(prev => prev.map(r => (r.id === record.id ? updated : r)));
+    return updated;
+  };
+
+  // Record a finished export in the local library; publish it when the
+  // user chose Public. Never throws — saving must never break an export.
+  const recordExport = async ({ fileName, format, scope, pageCount, visibility }) => {
+    try {
+      const projectData = buildProjectFileData(schedule, theme);
+      const record = buildSavedExportRecord({
+        name: fileName,
+        format,
+        scopeLabel: describeScope(scope, currentSection, currentWeek, schedule),
+        pageCount,
+        project: projectData,
+        projectFilename: buildProjectFilename(fileName),
+        visibility: visibility === 'public' ? 'public' : 'local'
+      });
+      await saveSavedExport(record);
+      setSavedExports(prev => [record, ...prev]);
+      if (record.visibility === 'public') {
+        try {
+          const updated = await publishRecord(record);
+          const link = buildShareUrl(updated.sharedId);
+          try { await navigator.clipboard.writeText(link); } catch (e) {}
+          addToast({ type: 'success', title: 'Public link copied', message: link });
+        } catch (err) {
+          addToast({
+            type: 'warning',
+            title: 'Saved locally only',
+            message: `Public sharing needs Firebase setup: ${err.message}`
+          });
+        }
+      }
+      return record;
+    } catch (err) {
+      console.warn('Failed to save export record:', err);
+      return null;
+    }
+  };
+
+  const handleOpenSavedExports = () => {
+    reloadSavedExports();
+    setIsSavedExportsOpen(true);
+  };
+
+  const handleOpenSavedExport = (record) => {
+    if (!record) return;
+    const reconstructed = reconstructSchedule(record.project);
+    if (!reconstructed) {
+      addToast({ type: 'error', title: 'Could not open export', message: 'The saved timetable data could not be read.' });
+      return;
+    }
+    const baseName = (record.name || 'timetable').replace(/\.[a-z0-9]+$/i, '');
+    const proj = handleCreateProject(`${baseName} (saved)`, reconstructed.schedule, reconstructed.theme || theme);
+    setIsSavedExportsOpen(false);
+    window.location.hash = '#/app';
+    setIsHomeView(false);
+    if (record.visibility === 'public' && record.sharedId && proj) {
+      sharedSyncRef.current.lastHash = JSON.stringify(buildProjectFileData(reconstructed.schedule, reconstructed.theme || theme));
+      setSharedSession({ id: record.sharedId, name: record.name, projectId: proj.id });
+      addToast({ type: 'info', title: 'Shared timetable opened', message: 'Edits will update the public copy.' });
+    } else {
+      addToast({ type: 'success', title: 'Export opened', message: `Opened "${record.name}" in the editor.` });
+    }
+  };
+
+  const handleDownloadSavedExport = (record) => {
+    if (!record) return;
+    try {
+      const jsonStr = JSON.stringify(record.project, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      downloadBlob(blob, record.projectFilename || buildProjectFilename(record.name));
+      addToast({ type: 'success', title: 'Project file downloaded', message: `Downloaded ${record.projectFilename || record.name}.` });
+    } catch (e) {
+      addToast({ type: 'error', title: 'Download failed', message: e.message });
+    }
+  };
+
+  const handleDeleteSavedExport = async (record) => {
+    if (!record) return;
+    try {
+      await deleteSavedExport(record.id);
+      setSavedExports(prev => prev.filter(r => r.id !== record.id));
+      addToast({ type: 'info', message: `Deleted saved export "${record.name}".` });
+    } catch (e) {
+      addToast({ type: 'error', title: 'Delete failed', message: e.message });
+    }
+  };
+
+  const handleCopySavedExportLink = async (record) => {
+    if (!record?.sharedId) return;
+    const link = buildShareUrl(record.sharedId);
+    try {
+      await navigator.clipboard.writeText(link);
+      addToast({ type: 'success', title: 'Link copied', message: link });
+    } catch (e) {
+      addToast({ type: 'info', title: 'Share link', message: link });
+    }
+  };
+
+  const handleShareSavedExport = async (record) => {
+    if (!record) return;
+    try {
+      const updated = await publishRecord(record);
+      const link = buildShareUrl(updated.sharedId);
+      try { await navigator.clipboard.writeText(link); } catch (e) {}
+      addToast({ type: 'success', title: 'Public link copied', message: link });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Sharing failed', message: err.message });
+    }
+  };
+
+  const handleSaveFirebaseConfig = async (text) => {
+    try {
+      const parsed = parseFirebaseConfig(text);
+      if (!parsed) return { ok: false, error: 'Paste JSON with apiKey and projectId.' };
+      saveFirebaseConfigLocal(parsed);
+      setFirebaseConfigured(true);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  };
+
+  const handleClearFirebaseConfig = () => {
+    clearFirebaseConfigLocal();
+    loadFirebaseConfig().then(cfg => setFirebaseConfigured(!!cfg)).catch(() => setFirebaseConfigured(false));
+    addToast({ type: 'info', message: 'Firebase config removed from this device.' });
+  };
+
+  const handleMakePrivateCopy = () => {
+    setSharedSession(null);
+    addToast({ type: 'info', title: 'Private copy', message: 'This copy is now private — edits stay in this browser.' });
+  };
+
+  // Open a public shared link (#/shared/<id>): fetch the document, load it
+  // as a local project, and keep edits syncing back to the shared copy.
+  const loadSharedExport = async () => {
+    const id = parseSharedHash(window.location.hash || '');
+    if (!id || loadedSharedIdRef.current === id) return;
+    loadedSharedIdRef.current = id;
+    try {
+      const config = await loadFirebaseConfig();
+      if (!config) {
+        addToast({
+          type: 'warning',
+          title: 'Sharing not set up',
+          message: 'This shared link needs Firebase setup on this device. Ask the owner for the project file instead.'
+        });
+        return;
+      }
+      const doc = await getSharedExport(fetch, config, id);
+      if (!doc || !doc.project) {
+        addToast({ type: 'error', title: 'Shared link not found', message: 'This public timetable no longer exists.' });
+        return;
+      }
+      const reconstructed = reconstructSchedule(doc.project);
+      if (!reconstructed) {
+        addToast({ type: 'error', title: 'Shared link invalid', message: 'The shared timetable data could not be read.' });
+        return;
+      }
+      const proj = handleCreateProject(`${doc.name} (shared)`, reconstructed.schedule, reconstructed.theme || theme);
+      if (proj) {
+        sharedSyncRef.current.lastHash = JSON.stringify(buildProjectFileData(reconstructed.schedule, reconstructed.theme || theme));
+        setSharedSession({ id, name: doc.name, projectId: proj.id });
+      }
+      window.location.hash = '#/app';
+      setIsHomeView(false);
+      addToast({ type: 'success', title: 'Shared timetable opened', message: 'Edits will update the public copy.' });
+    } catch (err) {
+      console.error('Failed to open shared export:', err);
+      addToast({ type: 'error', title: 'Could not open shared link', message: err.message });
+    }
+  };
+
+  const loadSharedRef = useRef(null);
+  loadSharedRef.current = loadSharedExport;
+  useEffect(() => {
+    if (parseSharedHash(window.location.hash || '')) loadSharedRef.current?.();
+    const handleSharedHashChange = () => {
+      if (parseSharedHash(window.location.hash || '')) loadSharedRef.current?.();
+    };
+    window.addEventListener('hashchange', handleSharedHashChange);
+    return () => window.removeEventListener('hashchange', handleSharedHashChange);
+  }, []);
+
+  // Sync edits back to the shared document while a shared session is
+  // active (debounced; skipped when nothing actually changed).
+  useEffect(() => {
+    if (!sharedSession) return;
+    const payload = JSON.stringify(buildProjectFileData(schedule, theme));
+    if (payload === sharedSyncRef.current.lastHash) return;
+    const timer = setTimeout(async () => {
+      try {
+        const config = await loadFirebaseConfig();
+        if (!config) return;
+        const project = JSON.parse(payload);
+        if (sharedProjectTooLarge(project)) return;
+        await updateSharedExport(fetch, config, sharedSession.id, project);
+        sharedSyncRef.current.lastHash = payload;
+      } catch (e) {
+        console.warn('Shared sync failed:', e);
+      }
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [schedule, theme, sharedSession]);
+
   // 1-Click Quick Export PDF (Current Page)
   const handleExportPdf = async () => {
     if (!pageElementRef.current) return;
@@ -745,6 +1031,7 @@ export function App() {
 
       setExportNotice(`Exported ${filename} successfully!`);
       addToast({ type: 'success', title: 'Export Finished', message: `Exported ${filename} successfully!` });
+      await recordExport({ fileName: filename, format: 'pdf', scope: 'current', pageCount: 1, visibility: getExportVisibilityPref() });
       setTimeout(() => setExportNotice(''), 4000);
     } catch (err) {
       console.error('Export error:', err);
@@ -780,6 +1067,7 @@ export function App() {
         includeValidationReport,
         includeOffDays,
         saveProjectFile,
+        visibility,
         validationReportText
       } = options;
 
@@ -839,6 +1127,7 @@ export function App() {
 
         setExportNotice(`Exported ${canvaFilename} successfully!`);
         addToast({ type: 'success', title: 'Canva PPTX Exported', message: `Exported ${canvaFilename} successfully!` });
+        await recordExport({ fileName: canvaFilename, format: 'canva', scope: 'current', pageCount: 1, visibility });
         setExportProgress({ percent: 100, status: 'Complete!' });
         setIsExporting(false);
         // Close the modal like the image/PDF path does (it used to stay open
@@ -1027,6 +1316,7 @@ export function App() {
 
         setExportNotice(`Exported ${single.filename} successfully!`);
         addToast({ type: 'success', title: 'Export Finished', message: `Exported ${single.filename} successfully!` });
+        await recordExport({ fileName: single.filename, format, scope, pageCount: 1, visibility });
       } else {
         // Multi-page export
         if (format === 'pdf' && multiPdfMode === 'combined') {
@@ -1063,6 +1353,7 @@ export function App() {
 
           setExportNotice(`Exported ${combinedName} (${capturedImages.length} pages) successfully!`);
           addToast({ type: 'success', title: 'Multi-Page PDF Ready', message: `Exported ${combinedName} (${capturedImages.length} pages) successfully!` });
+          await recordExport({ fileName: combinedName, format, scope, pageCount: capturedImages.length, visibility });
         } else if (isImage && downloadSeparateImages) {
           // Download as separate individual images
           for (let k = 0; k < capturedImages.length; k++) {
@@ -1085,6 +1376,7 @@ export function App() {
 
           setExportNotice(`Exported ${capturedImages.length} images successfully!`);
           addToast({ type: 'success', title: 'Images Exported', message: `Downloaded ${capturedImages.length} separate image files.` });
+          await recordExport({ fileName: capturedImages[0].filename, format, scope, pageCount: capturedImages.length, visibility });
         } else {
           // ZIP Archive (Default for multiple images, or PDF in ZIP mode)
           let zipName = `${moduleName}_${termName}_`;
@@ -1131,6 +1423,7 @@ export function App() {
 
           setExportNotice(`Exported ${zipName} (${capturedImages.length} files) successfully!`);
           addToast({ type: 'success', title: 'ZIP Archive Ready', message: `Exported ${zipName} (${capturedImages.length} files) successfully!` });
+          await recordExport({ fileName: zipName, format, scope, pageCount: capturedImages.length, visibility });
         }
       }
 
@@ -1363,6 +1656,39 @@ export function App() {
         onJumpToToday={() => { if (todayWeekNum !== null) setSelectedWeekNum(todayWeekNum); }}
       />
 
+      {/* Shared-editing banner: this project is the public copy */}
+      {sharedSession && (
+        <div
+          data-testid="shared-session-banner"
+          className="bg-[#1a1710] border-b border-[#ffb347]/30 px-4 py-2 flex items-center justify-between gap-3 text-xs text-white z-40 shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-[#90f0e0] animate-pulse shrink-0" />
+            <span className="text-[#9c9c9d] truncate">
+              Editing shared timetable <span className="text-[#ffb347] font-semibold">{sharedSession.name}</span> — changes sync to the public copy.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="shared-copy-link-btn"
+              onClick={() => handleCopySavedExportLink({ sharedId: sharedSession.id })}
+              className="px-3 py-1 bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] rounded text-xs font-medium transition"
+            >
+              Copy link
+            </button>
+            <button
+              type="button"
+              data-testid="shared-make-private-btn"
+              onClick={handleMakePrivateCopy}
+              className="px-3 py-1 bg-[#ffb347] hover:bg-[#ffa726] text-black font-semibold rounded text-xs transition"
+            >
+              Make a private copy
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Fallback banner if browser blocked project file download */}
       {pendingProjectFile && (
         <div
@@ -1467,6 +1793,8 @@ export function App() {
                     message: 'Paste into AI chat to generate your timetable JSON.'
                   });
                 }}
+                onOpenSavedExports={handleOpenSavedExports}
+                savedExportsCount={savedExports.length}
               />
             ) : (
               <LivePreview
@@ -1652,6 +1980,24 @@ export function App() {
         onUndoTextReviewFix={handleUndoTextReviewFix}
         canUndoTextReviewFix={!!reviewUndoBackup}
         onVerifyAllPages={handleVerifyAllPages}
+        onOpenSavedExports={handleOpenSavedExports}
+        firebaseConfigured={firebaseConfigured}
+      />
+
+      {/* Saved Exports Library Modal */}
+      <SavedExportsModal
+        isOpen={isSavedExportsOpen}
+        onClose={() => setIsSavedExportsOpen(false)}
+        records={savedExports}
+        loading={savedExportsLoading}
+        onOpenExport={handleOpenSavedExport}
+        onDownloadExport={handleDownloadSavedExport}
+        onDeleteExport={handleDeleteSavedExport}
+        onCopyLink={handleCopySavedExportLink}
+        onShareExport={handleShareSavedExport}
+        firebaseConfigured={firebaseConfigured}
+        onSaveFirebaseConfig={handleSaveFirebaseConfig}
+        onClearFirebaseConfig={handleClearFirebaseConfig}
       />
 
       {/* 5. Command Bar Palette (Ctrl+K / Cmd+K) */}
