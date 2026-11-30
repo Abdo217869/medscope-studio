@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { generateQrDataUrl } from '../utils/qrUtils';
 import { buildWeekSchedule } from '../utils/dataUtils';
 import { ensureFontsLoaded } from '../utils/fontLoader.js';
+import { QuickEditable } from './QuickEdit';
 import {
   mergeThemeWithDefaults,
   resolvePlaceholders,
@@ -26,7 +27,11 @@ function SessionTitle({
   separatorColor,
   subject,
   subjectColor,
-  ts
+  ts,
+  quickEdit,
+  typeTarget,
+  subjectTarget,
+  onQuickEdit
 }) {
   const containerRef = useRef(null);
   const baseSize = ts.sessionType?.size || 39;
@@ -99,8 +104,12 @@ function SessionTitle({
       >
         {prefixGlyph}
       </span>
-      <span
-        data-role="sessionType"
+      <QuickEditable
+        enabled={quickEdit}
+        value={typeLabel}
+        dataRole="sessionType"
+        ariaLabel="Edit session type and number, for example Tut.1"
+        onCommit={(v) => onQuickEdit && typeTarget && onQuickEdit(typeTarget, v)}
         style={{
           fontFamily,
           fontSize: 'inherit',
@@ -110,9 +119,7 @@ function SessionTitle({
           textDecorationColor: ts.sessionType?.color || '#e0c274',
           textShadow: buildTextShadow(ts.sessionType?.shadow)
         }}
-      >
-        {typeLabel}
-      </span>
+      />
       <span
         style={{
           color: separatorColor,
@@ -121,8 +128,12 @@ function SessionTitle({
       >
         {separatorGlyph}
       </span>
-      <span
-        data-role="sessionSubject"
+      <QuickEditable
+        enabled={quickEdit}
+        value={subject}
+        dataRole="sessionSubject"
+        ariaLabel="Edit subject"
+        onCommit={(v) => onQuickEdit && subjectTarget && onQuickEdit(subjectTarget, v)}
         style={{
           fontFamily: ts.sessionSubject?.fontFamily || fontFamily,
           fontSize: 'inherit',
@@ -130,9 +141,7 @@ function SessionTitle({
           color: subjectColor,
           textShadow: buildTextShadow(ts.sessionSubject?.shadow)
         }}
-      >
-        {subject}
-      </span>
+      />
     </div>
   );
 }
@@ -146,7 +155,13 @@ export function SchedulePage({
   sessionTypes = [],
   pageRef,
   pageNumber = 1,
-  showOffDays = true
+  showOffDays = true,
+  // Floating quick-edit mode: when true, every data-backed text on the page
+  // becomes clickable inline-editable. Edits commit through onQuickEdit,
+  // which App routes into the same setSchedule / handleThemeChange path the
+  // Edit menu uses. Offscreen/print instances leave these unset.
+  quickEdit = false,
+  onQuickEdit = null
 }) {
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [overflowCount, setOverflowCount] = useState(0);
@@ -219,6 +234,14 @@ export function SchedulePage({
 
   // Process schedule rows for this section and week
   const dayRows = buildWeekSchedule(moduleInfo, section, week, { showOffDays });
+
+  // Quick-edit commit helper: one target descriptor per editable text.
+  const commitEdit = (target) => (newValue) => {
+    if (typeof onQuickEdit === 'function') onQuickEdit(target, newValue);
+  };
+  // Index of a session inside week.sessions (rows hold the same object
+  // references, so indexOf identifies the session to update).
+  const sessionIndexOf = (session) => (Array.isArray(week?.sessions) ? week.sessions.indexOf(session) : -1);
 
   // Subject color mapping — exact colours from the Canva original
   // (design DAHU6ZmsMsk, pages 1 and 3 PDF exports)
@@ -318,7 +341,7 @@ export function SchedulePage({
     <div
       ref={handleRef}
       data-testid="schedule-page-canvas"
-      className="schedule-page relative select-none"
+      className={`schedule-page relative select-none${quickEdit ? ' quick-edit-on' : ''}`}
       style={{
         width: `${geo.canvasWidth}px`,
         height: `${geo.canvasHeight}px`,
@@ -383,8 +406,12 @@ export function SchedulePage({
             height: `${hl.weekLabel?.height ?? 128}px`
           }}
         >
-          <span
-            data-role="weekLabel"
+          <QuickEditable
+            enabled={quickEdit}
+            value={`Week ${week?.n || 1}`}
+            dataRole="weekLabel"
+            ariaLabel="Edit week number, for example Week 1"
+            onCommit={commitEdit({ kind: 'week-number', weekN: week?.n })}
             style={{
               fontFamily: ts.weekLabel?.fontFamily || 'Grand Hotel',
               fontSize: `${ts.weekLabel?.size || 107}px`,
@@ -395,9 +422,7 @@ export function SchedulePage({
               textDecoration: ts.weekLabel?.underline ? 'underline' : 'none',
               letterSpacing: ts.weekLabel?.letterSpacing || '0px'
             }}
-          >
-            Week {week?.n || 1}
-          </span>
+          />
         </div>
       )}
 
@@ -412,8 +437,12 @@ export function SchedulePage({
             height: `${hl.termLabel?.height ?? 46}px`
           }}
         >
-          <span
-            data-role="termLabel"
+          <QuickEditable
+            enabled={quickEdit}
+            value={moduleInfo?.term || t.termText || '1st Term'}
+            dataRole="termLabel"
+            ariaLabel="Edit term"
+            onCommit={commitEdit({ kind: 'module-term' })}
             style={{
               fontFamily: ts.termLabel?.fontFamily || 'Poppins',
               fontSize: `${ts.termLabel?.size || 39}px`,
@@ -424,9 +453,7 @@ export function SchedulePage({
               textDecoration: ts.termLabel?.underline ? 'underline' : 'none',
               letterSpacing: ts.termLabel?.letterSpacing || '0px'
             }}
-          >
-            {moduleInfo?.term || t.termText || '1st Term'}
-          </span>
+          />
         </div>
       )}
 
@@ -452,8 +479,12 @@ export function SchedulePage({
               height: `${hl.moduleTitle?.height ?? 133}px`
             }}
           >
-            <h1
-              data-role="moduleTitle"
+            <QuickEditable
+              enabled={quickEdit}
+              value={moduleTitleText}
+              dataRole="moduleTitle"
+              ariaLabel="Edit module title"
+              onCommit={commitEdit({ kind: 'module-title' })}
               style={{
                 fontFamily: ts.moduleTitle?.fontFamily || 'Poppins',
                 fontSize: `${moduleTitleFontSize}px`,
@@ -466,9 +497,7 @@ export function SchedulePage({
                 maxWidth: '100%',
                 whiteSpace: 'nowrap'
               }}
-            >
-              {moduleTitleText}
-            </h1>
+            />
           </div>
         );
       })()}
@@ -484,9 +513,13 @@ export function SchedulePage({
             height: `${hl.sectionLabel?.height ?? 94}px`
           }}
         >
-          <h2
-            data-role="sectionLabel"
-            data-testid="header-section-label"
+          <QuickEditable
+            enabled={quickEdit}
+            value={sectionLabelText}
+            dataRole="sectionLabel"
+            testId="header-section-label"
+            ariaLabel="Edit section label"
+            onCommit={commitEdit({ kind: 'section-label', sectionId: section?.id })}
             style={{
               fontFamily: ts.sectionLabel?.fontFamily || 'Grand Hotel',
               fontSize: `${ts.sectionLabel?.size || 79}px`,
@@ -499,9 +532,7 @@ export function SchedulePage({
               maxWidth: '100%',
               whiteSpace: 'nowrap'
             }}
-          >
-            {sectionLabelText}
-          </h2>
+          />
         </div>
       )}
 
@@ -674,9 +705,13 @@ export function SchedulePage({
                     {dayNameDisplay}
                   </span>
                   {ts.dayDate?.visible !== false && dateDisplay && (
-                    <span
-                      data-role="dayDate"
-                      data-testid="day-date-text"
+                    <QuickEditable
+                      enabled={quickEdit}
+                      value={dateDisplay}
+                      dataRole="dayDate"
+                      testId="day-date-text"
+                      ariaLabel="Edit date, for example 12/9"
+                      onCommit={commitEdit({ kind: 'day-date', weekN: week?.n, date: row.date })}
                       style={{
                         fontFamily: ts.dayDate?.fontFamily || ts.dayText?.fontFamily || 'Lilita One',
                         fontSize: `${dateFontSize}px`,
@@ -690,9 +725,7 @@ export function SchedulePage({
                         maxWidth: '100%',
                         whiteSpace: 'nowrap'
                       }}
-                    >
-                      {dateDisplay}
-                    </span>
+                    />
                   )}
                 </div>
 
@@ -710,8 +743,16 @@ export function SchedulePage({
                         boxSizing: 'border-box'
                       }}
                     >
-                      <span
-                        data-role="leaveText"
+                      <QuickEditable
+                        enabled={quickEdit}
+                        value={row.leaveNote || cf.specialTexts?.leaveDefault || 'Study leave'}
+                        dataRole="leaveText"
+                        ariaLabel="Edit leave note"
+                        onCommit={commitEdit({
+                          kind: 'session-leave-note',
+                          weekN: week?.n,
+                          sessionIndex: sessionIndexOf(row.sessions.find((s) => s.status === 'leave'))
+                        })}
                         style={{
                           fontFamily: ts.leaveText?.fontFamily || 'Lilita One',
                           fontSize: `${ts.leaveText?.size || 54}px`,
@@ -722,9 +763,7 @@ export function SchedulePage({
                           textDecoration: ts.leaveText?.underline ? 'underline' : 'none',
                           letterSpacing: ts.leaveText?.letterSpacing || '0px'
                         }}
-                      >
-                        {row.leaveNote || cf.specialTexts?.leaveDefault || 'Study leave'}
-                      </span>
+                      />
                     </div>
 
                     <div
@@ -747,8 +786,12 @@ export function SchedulePage({
                         boxSizing: 'border-box'
                       }}
                     >
-                      <span
-                        data-role="offText"
+                      <QuickEditable
+                        enabled={quickEdit}
+                        value={cf.specialTexts?.off || 'OFF'}
+                        dataRole="offText"
+                        ariaLabel="Edit OFF text"
+                        onCommit={commitEdit({ kind: 'off-text' })}
                         style={{
                           fontFamily: ts.offText?.fontFamily || 'Fredoka',
                           fontSize: `${ts.offText?.size || 50}px`,
@@ -759,9 +802,7 @@ export function SchedulePage({
                           textShadow: buildTextShadow(ts.offText?.shadow),
                           textDecoration: ts.offText?.underline ? 'underline' : 'none'
                         }}
-                      >
-                        {cf.specialTexts?.off || 'OFF'}
-                      </span>
+                      />
                     </div>
 
                     <div
@@ -820,8 +861,16 @@ export function SchedulePage({
                           >
                             {/* Line 1: = <Type> > <Subject> (Wraps up to 2 lines, centered, shrinks to fit down to 70%) */}
                             {isRecordedSession ? (
-                              <div
-                                data-role="sessionSubject"
+                              <QuickEditable
+                                enabled={quickEdit}
+                                value={session.subject}
+                                dataRole="sessionSubject"
+                                ariaLabel="Edit subject"
+                                onCommit={commitEdit({
+                                  kind: 'session-subject',
+                                  weekN: week?.n,
+                                  sessionIndex: sessionIndexOf(session)
+                                })}
                                 className="text-center w-full max-w-full"
                                 style={{
                                   fontFamily: ts.sessionSubject?.fontFamily || 'Fredoka',
@@ -836,9 +885,7 @@ export function SchedulePage({
                                   whiteSpace: 'normal',
                                   overflow: 'visible'
                                 }}
-                              >
-                                {session.subject}
-                              </div>
+                              />
                             ) : (
                               <SessionTitle
                                 prefixGlyph={prefixGlyph}
@@ -849,6 +896,10 @@ export function SchedulePage({
                                 subject={session.subject}
                                 subjectColor={subjectColor}
                                 ts={ts}
+                                quickEdit={quickEdit}
+                                typeTarget={{ kind: 'session-type', weekN: week?.n, sessionIndex: sessionIndexOf(session) }}
+                                subjectTarget={{ kind: 'session-subject', weekN: week?.n, sessionIndex: sessionIndexOf(session) }}
+                                onQuickEdit={onQuickEdit}
                               />
                             )}
 
@@ -868,9 +919,20 @@ export function SchedulePage({
                                   const topicFontSize = text.length > 55 ? Math.min(baseTopicSize, 23) : text.length > 35 ? Math.min(baseTopicSize, 25) : baseTopicSize;
 
                                   return (
-                                    <div
+                                    <QuickEditable
                                       key={tIdx}
-                                      data-role="topicLine"
+                                      enabled={quickEdit}
+                                      value={text}
+                                      prefix="("
+                                      suffix=")"
+                                      dataRole="topicLine"
+                                      ariaLabel="Edit topic"
+                                      onCommit={commitEdit({
+                                        kind: 'session-topic',
+                                        weekN: week?.n,
+                                        sessionIndex: sessionIndexOf(session),
+                                        topicIndex: tIdx
+                                      })}
                                       style={{
                                         fontFamily: ts.topicLine?.fontFamily || 'Fredoka',
                                         fontSize: `${topicFontSize}px`,
@@ -887,9 +949,7 @@ export function SchedulePage({
                                         overflowWrap: 'break-word',
                                         textAlign: 'center'
                                       }}
-                                    >
-                                      ({text})
-                                    </div>
+                                    />
                                   );
                                 })}
                               </div>
@@ -917,30 +977,63 @@ export function SchedulePage({
                         const placeDisplay = isRecordedGroup
                           ? (cf.specialTexts?.recordedPlace ?? 'recorded')
                           : group.place;
+                        // The place text is data-backed except for recorded
+                        // groups, whose "recorded" is derived from the
+                        // session status. A leave group shows the leave
+                        // session's note, so editing it edits the note.
+                        const placeTarget = isRecordedGroup
+                          ? null
+                          : group.status === 'leave'
+                          ? {
+                              kind: 'session-leave-note',
+                              weekN: week?.n,
+                              sessionIndex: sessionIndexOf(group.sessions[0])
+                            }
+                          : {
+                              kind: 'session-place',
+                              weekN: week?.n,
+                              sessionIndices: group.sessions.map((s) => sessionIndexOf(s))
+                            };
+                        const placeStyle = {
+                          flex: group.span,
+                          borderTop: isSubDivider ? `${geo.tableInnerDividerWidth}px solid ${geo.tableInnerDividerColor}` : 'none',
+                          fontFamily: activeStyle?.fontFamily || 'Fredoka',
+                          fontSize: `${activeStyle?.size || 50}px`,
+                          fontWeight: activeStyle?.weight || 600,
+                          lineHeight: 1.15,
+                          color: activeStyle?.color || '#041f4b',
+                          textShadow: buildTextShadow(activeStyle?.shadow),
+                          textDecoration: activeStyle?.underline ? 'underline' : 'none',
+                          letterSpacing: activeStyle?.letterSpacing || '0px',
+                          boxSizing: 'border-box',
+                          overflow: 'hidden',
+                          whiteSpace: 'nowrap'
+                        };
+
+                        if (!placeTarget) {
+                          return (
+                            <div
+                              key={pIdx}
+                              data-role="placeText"
+                              className="flex items-center justify-center px-3"
+                              style={placeStyle}
+                            >
+                              {placeDisplay}
+                            </div>
+                          );
+                        }
 
                         return (
-                          <div
+                          <QuickEditable
                             key={pIdx}
-                            data-role="placeText"
+                            enabled={quickEdit}
+                            value={placeDisplay}
+                            dataRole="placeText"
+                            ariaLabel={group.status === 'leave' ? 'Edit leave note' : 'Edit place'}
+                            onCommit={commitEdit(placeTarget)}
                             className="flex items-center justify-center px-3"
-                            style={{
-                              flex: group.span,
-                              borderTop: isSubDivider ? `${geo.tableInnerDividerWidth}px solid ${geo.tableInnerDividerColor}` : 'none',
-                              fontFamily: activeStyle?.fontFamily || 'Fredoka',
-                              fontSize: `${activeStyle?.size || 50}px`,
-                              fontWeight: activeStyle?.weight || 600,
-                              lineHeight: 1.15,
-                              color: activeStyle?.color || '#041f4b',
-                              textShadow: buildTextShadow(activeStyle?.shadow),
-                              textDecoration: activeStyle?.underline ? 'underline' : 'none',
-                              letterSpacing: activeStyle?.letterSpacing || '0px',
-                              boxSizing: 'border-box',
-                              overflow: 'hidden',
-                              whiteSpace: 'nowrap'
-                            }}
-                          >
-                            {placeDisplay}
-                          </div>
+                            style={placeStyle}
+                          />
                         );
                       })}
                     </div>
@@ -960,29 +1053,51 @@ export function SchedulePage({
                         const timeDisplay = isRecorded
                           ? (cf.specialTexts?.recordedTime ?? '')
                           : formatTimeWithFormat(session.start, session.end, cf.timeFormat);
+                        const timeStyle = {
+                          borderTop: isSubDivider ? `${geo.tableInnerDividerWidth}px solid ${geo.tableInnerDividerColor}` : 'none',
+                          fontFamily: ts.timeText?.fontFamily || 'Fredoka',
+                          fontSize: `${ts.timeText?.size || 44}px`,
+                          fontWeight: ts.timeText?.weight || 600,
+                          lineHeight: 1.15,
+                          color: ts.timeText?.color || '#041f4b',
+                          textShadow: buildTextShadow(ts.timeText?.shadow),
+                          textDecoration: ts.timeText?.underline ? 'underline' : 'none',
+                          letterSpacing: ts.timeText?.letterSpacing || '0px',
+                          boxSizing: 'border-box',
+                          overflow: 'hidden',
+                          whiteSpace: 'nowrap'
+                        };
+
+                        // A recorded session's empty time is derived from its
+                        // status, so it is not editable.
+                        if (isRecorded) {
+                          return (
+                            <div
+                              key={sIdx}
+                              data-role="timeText"
+                              className="flex-1 flex items-center justify-center px-3"
+                              style={timeStyle}
+                            >
+                              {timeDisplay}
+                            </div>
+                          );
+                        }
 
                         return (
-                          <div
+                          <QuickEditable
                             key={sIdx}
-                            data-role="timeText"
+                            enabled={quickEdit}
+                            value={timeDisplay}
+                            dataRole="timeText"
+                            ariaLabel="Edit time, for example (8-9:30)"
+                            onCommit={commitEdit({
+                              kind: 'session-time',
+                              weekN: week?.n,
+                              sessionIndex: sessionIndexOf(session)
+                            })}
                             className="flex-1 flex items-center justify-center px-3"
-                            style={{
-                              borderTop: isSubDivider ? `${geo.tableInnerDividerWidth}px solid ${geo.tableInnerDividerColor}` : 'none',
-                              fontFamily: ts.timeText?.fontFamily || 'Fredoka',
-                              fontSize: `${ts.timeText?.size || 44}px`,
-                              fontWeight: ts.timeText?.weight || 600,
-                              lineHeight: 1.15,
-                              color: ts.timeText?.color || '#041f4b',
-                              textShadow: buildTextShadow(ts.timeText?.shadow),
-                              textDecoration: ts.timeText?.underline ? 'underline' : 'none',
-                              letterSpacing: ts.timeText?.letterSpacing || '0px',
-                              boxSizing: 'border-box',
-                              overflow: 'hidden',
-                              whiteSpace: 'nowrap'
-                            }}
-                          >
-                            {timeDisplay}
-                          </div>
+                            style={timeStyle}
+                          />
                         );
                       })}
 
@@ -1025,8 +1140,12 @@ export function SchedulePage({
           boxSizing: 'border-box'
         }}
       >
-        <span
-          data-role="footerText"
+        <QuickEditable
+          enabled={quickEdit}
+          value={footerLeftText}
+          dataRole="footerText"
+          ariaLabel="Edit footer left text"
+          onCommit={commitEdit({ kind: 'footer-left' })}
           style={{
             fontFamily: ts.footerText?.fontFamily || 'Grand Hotel',
             fontSize: `${ts.footerText?.size || 47}px`,
@@ -1037,12 +1156,14 @@ export function SchedulePage({
             textDecoration: ts.footerText?.underline ? 'underline' : 'none',
             letterSpacing: ts.footerText?.letterSpacing || '0px'
           }}
-        >
-          {footerLeftText}
-        </span>
+        />
 
-        <span
-          data-role="footerText"
+        <QuickEditable
+          enabled={quickEdit}
+          value={footerRightText}
+          dataRole="footerText"
+          ariaLabel="Edit footer right text"
+          onCommit={commitEdit({ kind: 'footer-right' })}
           style={{
             fontFamily: ts.footerText?.fontFamily || 'Grand Hotel',
             fontSize: `${ts.footerText?.size || 47}px`,
@@ -1053,9 +1174,7 @@ export function SchedulePage({
             textDecoration: ts.footerText?.underline ? 'underline' : 'none',
             letterSpacing: ts.footerText?.letterSpacing || '0px'
           }}
-        >
-          {footerRightText}
-        </span>
+        />
       </footer>
     </div>
   );

@@ -22,6 +22,7 @@ import { CommandBar } from './components/CommandBar';
 import { validate } from './utils/validatorEngine';
 import { getWeekCalendarDates } from './utils/dataUtils';
 import { applyTextFix, applyTextFixes } from './utils/textReview';
+import { applyQuickEditToSchedule, applyQuickEditToTheme, quickEditLabel } from './utils/quickEdit';
 import { needsSectionMigration, migrateSectionModel } from './utils/sectionUtils';
 import {
   getProjects,
@@ -178,6 +179,9 @@ export function App() {
 
   const [highlightedSessionIndex, setHighlightedSessionIndex] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
+  // Floating quick-edit mode: the FAB in the preview toggles it, Alt+Q too.
+  // While on, clicking any data-backed text on the page edits it inline.
+  const [quickEdit, setQuickEdit] = useState(false);
   const [exportNotice, setExportNotice] = useState('');
   const [exportProgress, setExportProgress] = useState({ percent: 0, status: '' });
   const [pendingProjectFile, setPendingProjectFile] = useState(null);
@@ -575,8 +579,41 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Floating quick-edit commit: routes the inline change through the SAME
+  // update path the Edit menu uses — setSchedule for schedule data (which
+  // App persists via its schedule effect, exactly like SessionEditor's
+  // onUpdateSchedule) and handleThemeChange for theme-backed texts (same
+  // as ThemePanel). No second save path exists.
+  const handleQuickEdit = (target, value) => {
+    if (!target) return;
+    const trimmed = typeof value === 'string' ? value.trim() : '';
+    if (!trimmed) {
+      addToast({ type: 'danger', title: 'Nothing to Save', message: 'Text cannot be empty.' });
+      return;
+    }
+    if (target.kind === 'footer-left' || target.kind === 'footer-right' || target.kind === 'off-text') {
+      const res = applyQuickEditToTheme(theme, target, trimmed);
+      if (res.error) {
+        addToast({ type: 'danger', title: 'Could Not Save', message: res.error });
+        return;
+      }
+      handleThemeChange(res.theme);
+      addToast({ type: 'success', title: 'Saved', message: `${quickEditLabel(target)} updated.` });
+      return;
+    }
+    const res = applyQuickEditToSchedule(schedule, theme, target, trimmed);
+    if (res.error) {
+      addToast({ type: 'danger', title: 'Could Not Save', message: res.error });
+      return;
+    }
+    setSchedule(res.schedule);
+    if (res.theme) handleThemeChange(res.theme);
+    addToast({ type: 'success', title: 'Saved', message: `${quickEditLabel(target)} updated.` });
+  };
+
   // Navigation & action shortcuts: Alt+E opens Export, Alt+V toggles the
-  // current page's verification mark, Ctrl/Cmd+ArrowLeft/Right moves a week.
+  // current page's verification mark, Alt+Q toggles floating quick-edit
+  // mode, Ctrl/Cmd+ArrowLeft/Right moves a week. Escape exits quick-edit.
   // Skipped while typing or when any modal/drawer is open, so the keys never
   // fight the UI underneath. (Alt+arrows are deliberately NOT used: browsers
   // reserve them for Back/Forward history.)
@@ -588,12 +625,20 @@ export function App() {
         return;
       }
       if (anyOverlayOpen) return;
+      if (e.key === 'Escape' && quickEdit) {
+        e.preventDefault();
+        setQuickEdit(false);
+        return;
+      }
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'e') {
         e.preventDefault();
         setIsExportModalOpen(true);
       } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'v') {
         e.preventDefault();
         handleToggleVerification();
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'q') {
+        e.preventDefault();
+        setQuickEdit((prev) => !prev);
       } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault();
         setSelectedWeekNum((prev) => Math.max(1, prev - 1));
@@ -604,7 +649,7 @@ export function App() {
     };
     window.addEventListener('keydown', handleShortcuts);
     return () => window.removeEventListener('keydown', handleShortcuts);
-  }, [anyOverlayOpen, weeksCount, selectedWeekNum, selectedSectionId]);
+  }, [anyOverlayOpen, weeksCount, selectedWeekNum, selectedSectionId, quickEdit]);
 
   // Avoid running on mount to prevent overriding loaded localStorage theme
   const isFirstMountRef = useRef(true);
@@ -661,6 +706,9 @@ export function App() {
   // 1-Click Quick Export PDF (Current Page)
   const handleExportPdf = async () => {
     if (!pageElementRef.current) return;
+    // Never capture the page mid-edit: leave quick-edit mode first so no
+    // inline input or hover outline can end up in the exported image.
+    setQuickEdit(false);
     setIsExporting(true);
     setExportNotice('Preparing high-resolution PDF...');
     addToast({ type: 'info', title: 'Export Started', message: 'Generating high-resolution PDF...' });
@@ -709,6 +757,9 @@ export function App() {
 
   // Advanced Custom Export (Scopes, Multi-page PDF, ZIP batch, JPG/PNG images, Resolution presets, Naming patterns)
   const handleExecuteCustomExport = async (options) => {
+    // Never capture the page mid-edit: leave quick-edit mode first so no
+    // inline input or hover outline can end up in the exported image.
+    setQuickEdit(false);
     setIsExporting(true);
     exportAbortRef.current = false;
     setExportProgress({ percent: 5, status: 'Preparing export configuration...' });
@@ -1433,6 +1484,8 @@ export function App() {
                 onSelectWeek={setSelectedWeekNum}
                 isPageVerified={isCurrentPageVerified}
                 onToggleVerification={handleToggleVerification}
+                quickEdit={quickEdit}
+                onToggleQuickEdit={() => setQuickEdit((prev) => !prev)}
               >
                 <SchedulePage
                   moduleInfo={schedule.module}
@@ -1443,6 +1496,8 @@ export function App() {
                   sessionTypes={schedule.sessionTypes}
                   pageNumber={pageNumber}
                   showOffDays={schedule?.settings?.showOffDays ?? true}
+                  quickEdit={quickEdit}
+                  onQuickEdit={handleQuickEdit}
                 />
               </LivePreview>
             )}

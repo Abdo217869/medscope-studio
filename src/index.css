@@ -404,6 +404,58 @@ html, body {
 }
 
 /* --------------------------------------------------------------------------
+   5. FLOATING QUICK-EDIT MODE
+   While quick-edit is on, every data-backed text on the printed page is
+   clickable. The hover mark is outline-only (no layout change), and the
+   inline input inherits the text's own font, size, colour and alignment,
+   so editing never changes the printed look. Outlines are hover-only, so
+   a captured export shows a clean page even if the mode was left on.
+   -------------------------------------------------------------------------- */
+.quick-edit-on .qe-editable {
+  cursor: text;
+  border-radius: 4px;
+}
+
+.quick-edit-on .qe-editable:hover,
+.quick-edit-on .qe-editable:focus-visible {
+  outline: 2px dashed rgba(224, 194, 116, 0.95);
+  outline-offset: 3px;
+  background: rgba(224, 194, 116, 0.08);
+}
+
+.qe-input {
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px dashed rgba(224, 194, 116, 0.95);
+  border-radius: 4px;
+  outline: none;
+  padding: 0 4px;
+  margin: 0;
+  width: 100%;
+  min-width: 60px;
+  max-width: 100%;
+  box-sizing: border-box;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.qe-input:focus {
+  background: rgba(255, 255, 255, 0.2);
+  border-style: solid;
+}
+
+@media print {
+  .qe-editable {
+    outline: none !important;
+    background: transparent !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
    4. PRINT MODE SPEC (Strictly untouched & pristine)
    -------------------------------------------------------------------------- */
 @page {
