@@ -106,7 +106,7 @@ export function ProjectsModal({
         </div>
 
         {/* Projects List */}
-        <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 custom-scrollbar text-xs">
+        <div data-testid="your-projects-list" className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 custom-scrollbar text-xs">
           {projects.map((proj) => {
             const isActive = proj.id === activeProjectId;
             const isEditing = editingId === proj.id;

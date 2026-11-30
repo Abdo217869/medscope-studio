@@ -84,6 +84,20 @@ export function SessionEditor({
       : null;
   }, [activeWeek?.days]);
 
+  // Places already used anywhere in the project, for the Place autocomplete.
+  // Suggesting the exact existing spelling ("Hall 6") prevents the
+  // "Hall 6 / Hall6 / hall 6" inconsistencies the text review flags.
+  const usedPlaces = useMemo(() => {
+    const seen = new Set();
+    (schedule?.weeks || []).forEach(w => {
+      (w.sessions || []).forEach(s => {
+        const p = typeof s.place === 'string' ? s.place.trim() : '';
+        if (p) seen.add(p);
+      });
+    });
+    return [...seen].sort((a, b) => a.localeCompare(b)).slice(0, 50);
+  }, [schedule?.weeks]);
+
   // Jump / scroll to highlighted session
   useEffect(() => {
     if (highlightedSessionIndex !== null && highlightedSessionIndex !== undefined) {
@@ -911,9 +925,15 @@ export function SessionEditor({
                                 onChange={(e) => updateLocalField('place', e.target.value)}
                                 onBlur={handleBlurField}
                                 onKeyDown={handleKeyDownField}
+                                list="place-suggestions"
                                 className="input-field w-full py-1 text-xs focus:border-[#ffb347] focus:ring-1 focus:ring-[#ffb347]"
                                 aria-label="Place"
                               />
+                              {usedPlaces.length > 0 && (
+                                <datalist id="place-suggestions">
+                                  {usedPlaces.map(p => <option key={p} value={p} />)}
+                                </datalist>
+                              )}
                             </div>
 
                             {/* 5. STATUS: Normal, Recorded, Leave, Note */}

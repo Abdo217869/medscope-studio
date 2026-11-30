@@ -19,6 +19,12 @@ import {
   estimateFileSize
 } from '../utils/exportPdf';
 import { validate } from '../utils/validatorEngine';
+import {
+  reviewSchedule,
+  getReviewPages,
+  filterIgnored,
+  suggestionSignature
+} from '../utils/textReview';
 
 function formatPlainIssueSentence(issue, schedule) {
   if (!issue) return 'Timetable schedule issue';
@@ -89,7 +95,13 @@ export function ExportModal({
   exportProgress,
   onJumpToSession,
   pendingProjectFile,
-  onSaveProjectFile
+  onSaveProjectFile,
+  activeProjectId,
+  onApplyTextReviewFix,
+  onApplyAllTextReviewFixes,
+  onUndoTextReviewFix,
+  canUndoTextReviewFix,
+  onVerifyAllPages
 }) {
   if (!isOpen) return null;
 
@@ -224,6 +236,82 @@ export function ExportModal({
     });
   }, [allValidationIssues, scope, selectedWeek, selectedSection]);
 
+  // ------------------------------------------------------------------
+  // Anti-Ahmed Hussein OCD text review (suggestions only, never blocks export)
+  // ------------------------------------------------------------------
+  const [reviewHasRun, setReviewHasRun] = useState(false);
+  const [ignoredReview, setIgnoredReview] = useState(() => new Set());
+
+  const ignoredReviewKey = `medscope_ignored_text_review_${activeProjectId || 'default'}`;
+
+  // Load this project's ignored review items when the modal opens; reset the
+  // "not run yet" state so every export starts fresh.
+  useEffect(() => {
+    if (!isOpen) return;
+    setReviewHasRun(false);
+    try {
+      const saved = localStorage.getItem(ignoredReviewKey);
+      setIgnoredReview(saved ? new Set(JSON.parse(saved)) : new Set());
+    } catch (e) {
+      setIgnoredReview(new Set());
+    }
+  }, [isOpen, ignoredReviewKey]);
+
+  const persistIgnoredReview = (nextSet) => {
+    setIgnoredReview(nextSet);
+    try {
+      localStorage.setItem(ignoredReviewKey, JSON.stringify(Array.from(nextSet)));
+    } catch (e) {}
+  };
+
+  const reviewPages = useMemo(() => {
+    return getReviewPages(schedule, scope, selectedSection, selectedWeek);
+  }, [schedule, scope, selectedSection, selectedWeek]);
+
+  const allReviewSuggestions = useMemo(() => {
+    if (!reviewHasRun) return [];
+    return reviewSchedule(schedule, reviewPages);
+  }, [reviewHasRun, schedule, reviewPages]);
+
+  const visibleReviewSuggestions = useMemo(() => {
+    return filterIgnored(allReviewSuggestions, ignoredReview);
+  }, [allReviewSuggestions, ignoredReview]);
+
+  const safeReviewFixes = useMemo(() => {
+    return visibleReviewSuggestions.filter(s => s.safe && s.fix).map(s => s.fix);
+  }, [visibleReviewSuggestions]);
+
+  const reviewGroups = useMemo(() => {
+    const groups = [];
+    const byKey = new Map();
+    visibleReviewSuggestions.forEach(s => {
+      const key = `${s.location.sectionId || '?'}__${s.location.week || '?'}`;
+      if (!byKey.has(key)) {
+        const group = {
+          key,
+          title: `Section ${s.location.sectionId || '?'}, Week ${s.location.week || '?'}:`,
+          items: []
+        };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      byKey.get(key).items.push(s);
+    });
+    return groups;
+  }, [visibleReviewSuggestions]);
+
+  const handleIgnoreReviewSuggestion = (suggestion) => {
+    const next = new Set(ignoredReview);
+    next.add(suggestionSignature(suggestion));
+    persistIgnoredReview(next);
+  };
+
+  const handleIgnoreAllReview = () => {
+    const next = new Set(ignoredReview);
+    visibleReviewSuggestions.forEach(s => next.add(suggestionSignature(s)));
+    persistIgnoredReview(next);
+  };
+
   // Calculate candidate pages count based on scope
   const candidatePagesCount = useMemo(() => {
     if (format === 'canva') return 1;
@@ -245,21 +333,26 @@ export function ExportModal({
 
   const totalPagesCount = activePageIndices.length;
 
-  // Calculate unverified pages in export scope (Verification marks)
-  const unverifiedPages = useMemo(() => {
+  // Pages in the export scope + which of them are unverified (Verification marks).
+  // scopePageKeys is the full key list so "mark all in scope as verified" can
+  // reuse exactly the same scope definition.
+  const { scopePageKeys, unverifiedPages } = useMemo(() => {
     const verifications = schedule?.verifications || {};
     const unverified = [];
+    const keys = [];
     const weeks = schedule?.weeks || [];
     const sections = schedule?.sections || [];
 
     if (scope === 'current') {
       const key = `${selectedWeek?.n || 1}_${selectedSection?.id || 'A1'}`;
+      keys.push(key);
       if (!verifications[key]) {
         unverified.push(`Week ${selectedWeek?.n || 1} ${selectedSection?.id || 'A1'}`);
       }
     } else if (scope === 'section_all_weeks') {
       weeks.forEach(w => {
         const key = `${w.n}_${selectedSection?.id || 'A1'}`;
+        keys.push(key);
         if (!verifications[key]) {
           unverified.push(`Week ${w.n} ${selectedSection?.id || 'A1'}`);
         }
@@ -267,6 +360,7 @@ export function ExportModal({
     } else if (scope === 'week_all_sections') {
       sections.forEach(s => {
         const key = `${selectedWeek?.n || 1}_${s.id}`;
+        keys.push(key);
         if (!verifications[key]) {
           unverified.push(`Week ${selectedWeek?.n || 1} ${s.id}`);
         }
@@ -275,6 +369,7 @@ export function ExportModal({
       weeks.forEach(w => {
         sections.forEach(s => {
           const key = `${w.n}_${s.id}`;
+          keys.push(key);
           if (!verifications[key]) {
             unverified.push(`Week ${w.n} ${s.id}`);
           }
@@ -282,7 +377,7 @@ export function ExportModal({
       });
     }
 
-    return unverified;
+    return { scopePageKeys: keys, unverifiedPages: unverified };
   }, [schedule, scope, selectedWeek, selectedSection]);
 
   // Live filename preview
@@ -819,6 +914,20 @@ export function ExportModal({
               <p className="text-[10px] text-[var(--muted)]">
                 Note: This does not block export. You can still export now, or verify pages against the source beforehand.
               </p>
+              {onVerifyAllPages && (
+                <button
+                  type="button"
+                  data-testid="verify-all-in-scope-btn"
+                  onClick={() => {
+                    if (confirm(`Mark all ${scopePageKeys.length} page(s) in this export scope as verified against the source? Only do this if you have actually checked them.`)) {
+                      onVerifyAllPages(scopePageKeys);
+                    }
+                  }}
+                  className="mt-1 px-3 py-1.5 rounded-full bg-[#f0b050]/15 hover:bg-[#f0b050]/25 border border-[#f0b050]/40 text-[11px] font-semibold text-[#f0b050] transition"
+                >
+                  ✓ Mark all {scopePageKeys.length} in scope as verified
+                </button>
+              )}
             </div>
           )}
 
@@ -865,6 +974,144 @@ export function ExportModal({
               </div>
             </div>
           )}
+
+          {/* Anti-Ahmed Hussein OCD text review (suggestions only — never blocks export) */}
+          <div className="pt-2 border-t border-[var(--border)] space-y-2">
+            <button
+              type="button"
+              data-testid="ahmed-review-btn"
+              onClick={() => setReviewHasRun(true)}
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl border font-semibold transition flex items-center justify-between gap-2 bg-[var(--surface-2)]/60 border-[var(--border)] text-[var(--text)] hover:border-[var(--gold)]/60"
+            >
+              <span className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[var(--gold)] shrink-0" />
+                <span className="text-left">
+                  <span className="block text-xs font-bold tracking-wide">Anti-Ahmed Hussein OCD</span>
+                  <span className="block text-[10px] font-normal text-[var(--muted)]">Review letters and formatting</span>
+                </span>
+              </span>
+              <span className="text-[11px] text-[var(--gold)] shrink-0">
+                {reviewHasRun ? `${visibleReviewSuggestions.length} found` : 'Run review'}
+              </span>
+            </button>
+            {!reviewHasRun && (
+              <div data-testid="ahmed-review-not-run" className="text-[11px] text-[var(--muted)] px-1">
+                Anti-Ahmed Hussein OCD review not run yet — it only suggests, it never changes anything by itself.
+              </div>
+            )}
+            {reviewHasRun && visibleReviewSuggestions.length === 0 && (
+              <div
+                data-testid="ahmed-review-clean"
+                className="p-3 bg-[#90f0e0]/10 border border-[#90f0e0]/30 rounded-xl text-xs flex items-center gap-2.5 text-[#90f0e0]"
+              >
+                <Check className="w-4 h-4 shrink-0 text-[#90f0e0]" />
+                <span className="font-semibold text-xs tracking-wide">Nothing to fix — nice and tidy.</span>
+              </div>
+            )}
+            {reviewHasRun && visibleReviewSuggestions.length > 0 && (
+              <div
+                data-testid="ahmed-review-results"
+                className="p-3.5 bg-[var(--surface-2)]/60 border border-[var(--border)] rounded-xl space-y-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-semibold text-xs text-[var(--text)]">
+                    {visibleReviewSuggestions.length} {visibleReviewSuggestions.length === 1 ? 'suggestion' : 'suggestions'} — each one only suggests, nothing changes by itself
+                  </span>
+                  <div className="flex gap-2 flex-wrap">
+                    {safeReviewFixes.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="ahmed-review-apply-all-safe"
+                        onClick={() => onApplyAllTextReviewFixes && onApplyAllTextReviewFixes(safeReviewFixes)}
+                        className="px-2.5 py-1 rounded-full bg-[var(--gold)]/20 hover:bg-[var(--gold)]/30 border border-[var(--gold)]/50 text-[11px] font-semibold text-[var(--gold)] transition"
+                      >
+                        Apply all safe fixes ({safeReviewFixes.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="ahmed-review-ignore-all"
+                      onClick={handleIgnoreAllReview}
+                      className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[11px] font-medium text-[var(--muted)] hover:text-white transition"
+                    >
+                      Ignore all
+                    </button>
+                    {canUndoTextReviewFix && (
+                      <button
+                        type="button"
+                        data-testid="ahmed-review-undo"
+                        onClick={() => onUndoTextReviewFix && onUndoTextReviewFix()}
+                        className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[11px] font-medium text-[var(--muted)] hover:text-white transition"
+                      >
+                        Undo last fix
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-3 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+                  {reviewGroups.map(group => (
+                    <div key={group.key} className="space-y-1.5">
+                      <div className="text-[11px] font-bold text-[var(--gold)] uppercase tracking-wider">{group.title}</div>
+                      {group.items.map(s => (
+                        <div
+                          key={s.id}
+                          className="p-2.5 rounded-lg bg-black/40 border border-white/[0.06] space-y-1.5 text-xs"
+                        >
+                          <div className="text-white/90 leading-snug font-medium">{s.label}</div>
+                          <div className="font-mono text-[11px] leading-relaxed break-words">
+                            <span className="text-rose-300 line-through decoration-rose-400/70">{s.current}</span>
+                            {s.suggested !== null && s.suggested !== undefined && (
+                              <>
+                                <span className="text-[var(--muted)] mx-1.5">→</span>
+                                <span className="text-[#90f0e0]">{s.suggested}</span>
+                              </>
+                            )}
+                            {s.suggested === null && (
+                              <span className="text-[var(--muted)] ml-1.5">(no automatic fix — edit it in the session editor)</span>
+                            )}
+                          </div>
+                          <div className="flex gap-2 flex-wrap">
+                            {s.fix && (
+                              <button
+                                type="button"
+                                data-testid="ahmed-review-apply"
+                                onClick={() => onApplyTextReviewFix && onApplyTextReviewFix(s.fix)}
+                                className="px-2.5 py-1 rounded-full bg-[var(--gold)]/20 hover:bg-[var(--gold)]/30 border border-[var(--gold)]/50 text-[11px] font-semibold text-[var(--gold)] transition"
+                              >
+                                Apply
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              data-testid="ahmed-review-ignore"
+                              onClick={() => handleIgnoreReviewSuggestion(s)}
+                              className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[11px] font-medium text-[var(--muted)] hover:text-white transition"
+                            >
+                              Ignore
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="ahmed-review-goto"
+                              onClick={() => {
+                                onClose();
+                                if (onJumpToSession) onJumpToSession(s);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[11px] font-medium text-[#ffb347] hover:text-white transition"
+                            >
+                              Go to session
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-[var(--muted)]">
+                  Suggestions only — the timetable stays exactly as written in the source until you Apply one.
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* Error Banner */}
           {exportError && (

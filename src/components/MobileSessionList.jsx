@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useRef, useMemo } from 'preact/hooks';
 import { Plus, Trash2, Copy, ChevronDown, ChevronUp, Clock, MapPin, Tag, AlertCircle, Calendar } from 'lucide-preact';
 import { isValidDate, buildWeekSchedule, getWeekCalendarDates, getWeekdayFromDate, formatDateAsDM } from '../utils/dataUtils.js';
 
@@ -20,6 +20,19 @@ export function MobileSessionList({
   const explicitDaysSet = Array.isArray(currentWeek?.days) && currentWeek.days.length > 0
     ? new Set(currentWeek.days)
     : null;
+
+  // Places already used anywhere in the project, for the Place autocomplete
+  // (same idea as the desktop editor: suggest the exact existing spelling).
+  const usedPlaces = useMemo(() => {
+    const seen = new Set();
+    (schedule?.weeks || []).forEach(w => {
+      (w.sessions || []).forEach(s => {
+        const p = typeof s.place === 'string' ? s.place.trim() : '';
+        if (p) seen.add(p);
+      });
+    });
+    return [...seen].sort((a, b) => a.localeCompare(b)).slice(0, 50);
+  }, [schedule?.weeks]);
 
   const handleToggleShowOffDays = () => {
     onUpdateSchedule(prev => {
@@ -151,6 +164,7 @@ export function MobileSessionList({
 
         <button
           type="button"
+          data-testid="mobile-add-session-btn"
           onClick={handleAddSession}
           className="btn-primary min-h-[44px] px-3.5 text-xs"
         >
@@ -241,7 +255,7 @@ export function MobileSessionList({
             return (
               <div
                 key={idx}
-                data-testid={needsFixing ? 'needs-fixing-row' : undefined}
+                data-testid={needsFixing ? 'needs-fixing-row' : `mobile-session-card-${idx}`}
                 className={`medscope-card border transition-all ${
                   isExpanded
                     ? 'border-[var(--gold)] shadow-lg'
@@ -403,7 +417,13 @@ export function MobileSessionList({
                                 onInput={(e) => updateSession(idx, 'place', e.target.value)}
                                 className="input-field w-full min-h-[44px]"
                                 placeholder="Hall 4"
+                                list="place-suggestions-mobile"
                               />
+                              {usedPlaces.length > 0 && (
+                                <datalist id="place-suggestions-mobile">
+                                  {usedPlaces.map(p => <option key={p} value={p} />)}
+                                </datalist>
+                              )}
                             </div>
 
                             <div>

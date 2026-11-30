@@ -3,7 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const { chromium } = require('D:/Medscope Site/node_modules/playwright-core');
+// playwright-core: prefer the repo's own devDependency; fall back to the
+// author's Windows install path (kept so the suite still runs on that PC).
+let chromium;
+try {
+  ({ chromium } = require('playwright-core'));
+} catch (e) {
+  ({ chromium } = require('D:/Medscope Site/node_modules/playwright-core'));
+}
 
 import { buildWeekSchedule, isValidDate, getWeekCalendarDates } from '../src/utils/dataUtils.js';
 import { HELP_EN } from '../src/content/help.en.js';

@@ -471,6 +471,49 @@ export function validate(project, options = {}) {
           });
         }
       }
+
+      // Text quality warnings (Anti-Ahmed Hussein OCD): only the obviously
+      // wrong cases — first letter small, double spaces, leading/trailing
+      // spaces. The full review lives in textReview.js; this keeps the old
+      // export check reporting the same obvious problems as warnings.
+      if (session.status !== 'leave') {
+        const textFields = [
+          ['subject', session.subject],
+          ['place', session.place]
+        ];
+        (session.topics || []).forEach((topic, tIdx) => {
+          textFields.push([`topic:${tIdx}`, topic]);
+        });
+        textFields.forEach(([fieldKey, rawValue]) => {
+          if (rawValue === undefined || rawValue === null) return;
+          const str = String(rawValue);
+          if (str.trim() === '') return;
+          const [field, topicIdx] = fieldKey.split(':');
+          const fieldName = field === 'subject' ? 'Subject' : field === 'place' ? 'Place' : 'Topic';
+          const suffix = topicIdx !== undefined ? `_t${topicIdx}` : '';
+          const location = { week: wNum, sessionIndex: sIdx, field, ...(topicIdx !== undefined ? { topicIndex: parseInt(topicIdx, 10) } : {}) };
+
+          const firstLetter = [...str].find(ch => /[A-Za-z]/.test(ch));
+          if (firstLetter && firstLetter === firstLetter.toLowerCase()) {
+            issues.push({
+              id: `WARN_TEXT_CASE_w${wNum}_s${sIdx}_${field}${suffix}`,
+              severity: 'warning',
+              rule: 'WARN_TEXT_CASE',
+              message: `${fieldName} "${str.trim()}" starts with a small letter.`,
+              location
+            });
+          }
+          if (/ {2,}/.test(str) || str !== str.trim()) {
+            issues.push({
+              id: `WARN_TEXT_SPACING_w${wNum}_s${sIdx}_${field}${suffix}`,
+              severity: 'warning',
+              rule: 'WARN_TEXT_SPACING',
+              message: `${fieldName} "${str.trim()}" has extra spacing.`,
+              location
+            });
+          }
+        });
+      }
     });
   });
 

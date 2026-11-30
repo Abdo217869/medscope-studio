@@ -20,6 +20,68 @@ function pxToPt(px) {
   return Math.round((px || 12) * PX_TO_PT * 10) / 10;
 }
 
+// 1pt = 1/72 inch (grid-line thickness unit).
+const PT_TO_IN = 1 / 72;
+
+/**
+ * CANVA_FONT_MAP — fonts written into the PPTX for Canva import.
+ *
+ * The PPTX stores font names only; pptxgenjs cannot embed font files, so
+ * Canva renders each name with a font from its own library and substitutes
+ * anything it does not carry. Verification status (checked 2026-11-30
+ * against Canva font lists — Canva publishes no official list, so these
+ * come from third-party lists of fonts found in Canva):
+ *  - Fredoka, Lilita One: listed in a 2025 alphabetical list of Google
+ *    fonts found in Canva — kept as-is.
+ *  - Poppins: reported in recent Canva font roundups, but absent from that
+ *    2025 alphabetical list — kept as-is, verify in Canva.
+ *  - Grand Hotel: only in older Canva font lists, absent from the 2025
+ *    list — NOT verified, so it maps to Great Vibes, the closest script
+ *    font confirmed in Canva's 2025 list (alternate: Sacramento).
+ *  - Arimo: only in older Canva font lists, absent from the 2025 list —
+ *    NOT verified, so it maps to Open Sans, the closest standard sans
+ *    confirmed in Canva's 2025 list (alternate: Roboto).
+ * Every fontFace in this file goes through canvaFont(), so if the v2 Canva
+ * test still shows a substitution, the fix is a one-line change here.
+ */
+export const CANVA_FONT_MAP = {
+  'Fredoka': 'Fredoka',
+  'Lilita One': 'Lilita One',
+  'Poppins': 'Poppins',
+  'Grand Hotel': 'Great Vibes',
+  'Arimo': 'Open Sans'
+};
+
+export function canvaFont(name) {
+  return CANVA_FONT_MAP[name] || name;
+}
+
+/**
+ * Draw a grid "line" as a thin filled rectangle instead of a
+ * ShapeType.line shape. Canva's PPTX importer mishandles zero-height /
+ * zero-width line shapes (it renders them rotated or diagonal, which is
+ * why the v1 grid looked crooked), but a filled rectangle has a real area
+ * and cannot rotate. The rectangle is centred on the line position, so the
+ * geometry is identical to the old line. All coordinates are in inches.
+ */
+function addHLineRect(slide, pptx, x, y, w, color, transparency, widthPt) {
+  const h = Math.max(widthPt * PT_TO_IN, 0.01);
+  slide.addShape(pptx.ShapeType.rect, {
+    x, y: y - h / 2, w, h,
+    fill: { color, transparency: transparency ?? 0 },
+    line: { type: 'none' }
+  });
+}
+
+function addVLineRect(slide, pptx, x, y, h, color, transparency, widthPt) {
+  const w = Math.max(widthPt * PT_TO_IN, 0.01);
+  slide.addShape(pptx.ShapeType.rect, {
+    x: x - w / 2, y, w, h,
+    fill: { color, transparency: transparency ?? 0 },
+    line: { type: 'none' }
+  });
+}
+
 /**
  * Parse CSS color (#hex, #rgb, rgb(), rgba()) into pptxgenjs { color: 'RRGGBB', transparency: 0..100 }
  */
@@ -197,7 +259,7 @@ export async function buildCanvaPptx({
       y: pxToIn(box.y ?? 16),
       w: pxToIn(box.width ?? 320),
       h: pxToIn(box.height ?? 96),
-      fontFace: st.fontFamily || 'Grand Hotel',
+      fontFace: canvaFont(st.fontFamily || 'Grand Hotel'),
       fontSize: pxToPt(st.size || 96),
       bold: (st.weight || 400) >= 600,
       underline: st.underline ? { style: 'sng' } : undefined,
@@ -219,7 +281,7 @@ export async function buildCanvaPptx({
       y: pxToIn(box.y ?? 112),
       w: pxToIn(box.width ?? 320),
       h: pxToIn(box.height ?? 40),
-      fontFace: st.fontFamily || 'Poppins',
+      fontFace: canvaFont(st.fontFamily || 'Poppins'),
       fontSize: pxToPt(st.size || 41),
       bold: (st.weight || 700) >= 600,
       underline: st.underline ? { style: 'sng' } : undefined,
@@ -251,7 +313,7 @@ export async function buildCanvaPptx({
       y: pxToIn(box.y ?? 16),
       w: pxToIn(box.width ?? 730),
       h: pxToIn(box.height ?? 110),
-      fontFace: st.fontFamily || 'Poppins',
+      fontFace: canvaFont(st.fontFamily || 'Poppins'),
       fontSize: pxToPt(moduleTitleFontSize),
       bold: (st.weight || 800) >= 600,
       underline: st.underline ? { style: 'sng' } : undefined,
@@ -273,7 +335,7 @@ export async function buildCanvaPptx({
       y: pxToIn(box.y ?? 128),
       w: pxToIn(box.width ?? 730),
       h: pxToIn(box.height ?? 90),
-      fontFace: st.fontFamily || 'Grand Hotel',
+      fontFace: canvaFont(st.fontFamily || 'Grand Hotel'),
       fontSize: pxToPt(st.size || 84),
       bold: (st.weight || 400) >= 600,
       underline: st.underline ? { style: 'sng' } : undefined,
@@ -389,7 +451,7 @@ export async function buildCanvaPptx({
       y: pxToIn(tableY),
       w: pxToIn(col.w),
       h: pxToIn(headerH),
-      fontFace: hlStyle.fontFamily || 'Lilita One',
+      fontFace: canvaFont(hlStyle.fontFamily || 'Lilita One'),
       fontSize: pxToPt(hlStyle.size || 70),
       bold: (hlStyle.weight || 400) >= 600,
       underline: hlStyle.underline ? { style: 'sng' } : undefined,
@@ -494,7 +556,7 @@ export async function buildCanvaPptx({
       {
         text: dayNameDisplay,
         options: {
-          fontFace: ts.dayText?.fontFamily || 'Lilita One',
+          fontFace: canvaFont(ts.dayText?.fontFamily || 'Lilita One'),
           fontSize: pxToPt(dayFontSize),
           bold: (ts.dayText?.weight || 400) >= 600,
           underline: ts.dayText?.underline ? { style: 'sng' } : undefined,
@@ -507,7 +569,7 @@ export async function buildCanvaPptx({
       dayRuns.push({
         text: dateDisplay,
         options: {
-          fontFace: ts.dayDate?.fontFamily || ts.dayText?.fontFamily || 'Lilita One',
+          fontFace: canvaFont(ts.dayDate?.fontFamily || ts.dayText?.fontFamily || 'Lilita One'),
           fontSize: pxToPt(dateFontSize),
           bold: (ts.dayDate?.weight || 400) >= 600,
           underline: ts.dayDate?.underline ? { style: 'sng' } : undefined,
@@ -535,7 +597,7 @@ export async function buildCanvaPptx({
         y: pxToIn(rowY + 4),
         w: pxToIn(wTopic + wPlace - 24),
         h: pxToIn(dayHeight - 8),
-        fontFace: leaveSt.fontFamily || 'Lilita One',
+        fontFace: canvaFont(leaveSt.fontFamily || 'Lilita One'),
         fontSize: pxToPt(leaveSt.size || 54),
         bold: (leaveSt.weight || 400) >= 600,
         underline: leaveSt.underline ? { style: 'sng' } : undefined,
@@ -553,7 +615,7 @@ export async function buildCanvaPptx({
         y: pxToIn(rowY + 4),
         w: pxToIn(wTopic - 24),
         h: pxToIn(dayHeight - 8),
-        fontFace: offSt.fontFamily || 'Lilita One',
+        fontFace: canvaFont(offSt.fontFamily || 'Lilita One'),
         fontSize: pxToPt(offSt.size || 62),
         bold: (offSt.weight || 400) >= 600,
         underline: offSt.underline ? { style: 'sng' } : undefined,
@@ -570,22 +632,11 @@ export async function buildCanvaPptx({
       row.sessions.forEach((session, sIdx) => {
         const slotY = rowY + sIdx * slotH;
 
-        // Inner horizontal divider for Topic & Time
+        // Inner horizontal divider for Topic & Time (thin filled rect, not a
+        // zero-height line shape — Canva's importer rotates those)
         if (sIdx > 0) {
-          slide.addShape(pptx.ShapeType.line, {
-            x: pxToIn(xTopic),
-            y: pxToIn(slotY),
-            w: pxToIn(wTopic),
-            h: 0,
-            line: { color: innerCol.color, transparency: innerCol.transparency, width: pxToPt(innerW) }
-          });
-          slide.addShape(pptx.ShapeType.line, {
-            x: pxToIn(xTime),
-            y: pxToIn(slotY),
-            w: pxToIn(wTime),
-            h: 0,
-            line: { color: innerCol.color, transparency: innerCol.transparency, width: pxToPt(innerW) }
-          });
+          addHLineRect(slide, pptx, pxToIn(xTopic), pxToIn(slotY), pxToIn(wTopic), innerCol.color, innerCol.transparency, pxToPt(innerW));
+          addHLineRect(slide, pptx, pxToIn(xTime), pxToIn(slotY), pxToIn(wTime), innerCol.color, innerCol.transparency, pxToPt(innerW));
         }
 
         // Topic Cell: Title line + Topics
@@ -600,9 +651,9 @@ export async function buildCanvaPptx({
         const baseTitleSize = ts.sessionType?.size || 41;
         const titleScale = estimateTitleScale(prefixGlyph, typeLabel, separatorGlyph, session.subject);
         const activeTitlePt = pxToPt(Math.round(baseTitleSize * titleScale));
-        const titleFont = ts.sessionType?.fontFamily || 'Fredoka';
+        const titleFont = canvaFont(ts.sessionType?.fontFamily || 'Fredoka');
         const titleBold = (ts.sessionType?.weight || 600) >= 600;
-        const subjFont = ts.sessionSubject?.fontFamily || titleFont;
+        const subjFont = canvaFont(ts.sessionSubject?.fontFamily || titleFont);
         const subjBold = (ts.sessionSubject?.weight || ts.sessionType?.weight || 600) >= 600;
 
         const hasTopics = Array.isArray(session.topics) && session.topics.length > 0;
@@ -649,7 +700,7 @@ export async function buildCanvaPptx({
 
         if (hasTopics) {
           const topicColor = parseCssColor(ts.topicLine?.color || '#001848', '001848');
-          const topicFont = ts.topicLine?.fontFamily || 'Arimo';
+          const topicFont = canvaFont(ts.topicLine?.fontFamily || 'Arimo');
           const topicBold = (ts.topicLine?.weight || 700) >= 600;
           const topicUnderlined = ts.topicLine?.underline !== false;
           const baseTopicSize = ts.topicLine?.size || 26;
@@ -700,7 +751,7 @@ export async function buildCanvaPptx({
           y: pxToIn(slotY + 2),
           w: pxToIn(wTime - 16),
           h: pxToIn(slotH - 4),
-          fontFace: ts.timeText?.fontFamily || 'Lilita One',
+          fontFace: canvaFont(ts.timeText?.fontFamily || 'Lilita One'),
           fontSize: pxToPt(ts.timeText?.size || 46),
           bold: (ts.timeText?.weight || 400) >= 600,
           underline: ts.timeText?.underline ? { style: 'sng' } : undefined,
@@ -716,13 +767,7 @@ export async function buildCanvaPptx({
       (row.placeGroups || []).forEach((group, pIdx) => {
         const groupH = (group.span / nSess) * dayHeight;
         if (pIdx > 0) {
-          slide.addShape(pptx.ShapeType.line, {
-            x: pxToIn(xPlace),
-            y: pxToIn(placeY),
-            w: pxToIn(wPlace),
-            h: 0,
-            line: { color: innerCol.color, transparency: innerCol.transparency, width: pxToPt(innerW) }
-          });
+          addHLineRect(slide, pptx, pxToIn(xPlace), pxToIn(placeY), pxToIn(wPlace), innerCol.color, innerCol.transparency, pxToPt(innerW));
         }
 
         const isRecordedGroup = group.place === (cf.specialTexts?.recordedPlace || 'Recorded');
@@ -734,7 +779,7 @@ export async function buildCanvaPptx({
           y: pxToIn(placeY + 2),
           w: pxToIn(wPlace - 16),
           h: pxToIn(groupH - 4),
-          fontFace: activeStyle.fontFamily || 'Fredoka',
+          fontFace: canvaFont(activeStyle.fontFamily || 'Fredoka'),
           fontSize: pxToPt(activeStyle.size || 53),
           bold: (activeStyle.weight || 600) >= 600,
           underline: activeStyle.underline ? { style: 'sng' } : undefined,
@@ -756,7 +801,7 @@ export async function buildCanvaPptx({
         y: pxToIn(rowY + dayHeight - 36),
         w: pxToIn(wTime - 12),
         h: pxToIn(28),
-        fontFace: ts.timeText?.fontFamily || 'Lilita One',
+        fontFace: canvaFont(ts.timeText?.fontFamily || 'Lilita One'),
         fontSize: pxToPt(24),
         color: pageNumCol.color,
         align: 'right',
@@ -772,76 +817,44 @@ export async function buildCanvaPptx({
   const borderPt = pxToPt(borderW);
 
   // Horizontal line below header
-  slide.addShape(pptx.ShapeType.line, {
-    x: pxToIn(tableX),
-    y: pxToIn(tableY + headerH),
-    w: pxToIn(tableW),
-    h: 0,
-    line: { color: borderCol.color, width: borderPt }
-  });
+  addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(tableY + headerH), pxToIn(tableW), borderCol.color, borderCol.transparency, borderPt);
 
   // Horizontal lines between day rows
   rowRects.forEach((r) => {
     if (!r.isLastDay) {
-      slide.addShape(pptx.ShapeType.line, {
-        x: pxToIn(tableX),
-        y: pxToIn(r.y + r.h),
-        w: pxToIn(tableW),
-        h: 0,
-        line: { color: borderCol.color, width: borderPt }
-      });
+      addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(r.y + r.h), pxToIn(tableW), borderCol.color, borderCol.transparency, borderPt);
     }
   });
 
   // Vertical column dividers (header + each row, skipping Topic|Place divider on Leave rows)
   // Always draw Day|Topic and Place|Time for full table height
   [xTopic, xTime].forEach((colX) => {
-    slide.addShape(pptx.ShapeType.line, {
-      x: pxToIn(colX),
-      y: pxToIn(tableY),
-      w: 0,
-      h: pxToIn(tableH),
-      line: { color: borderCol.color, width: borderPt }
-    });
+    addVLineRect(slide, pptx, pxToIn(colX), pxToIn(tableY), pxToIn(tableH), borderCol.color, borderCol.transparency, borderPt);
   });
 
   // Topic|Place divider in header
-  slide.addShape(pptx.ShapeType.line, {
-    x: pxToIn(xPlace),
-    y: pxToIn(tableY),
-    w: 0,
-    h: pxToIn(headerH),
-    line: { color: borderCol.color, width: borderPt }
-  });
+  addVLineRect(slide, pptx, pxToIn(xPlace), pxToIn(tableY), pxToIn(headerH), borderCol.color, borderCol.transparency, borderPt);
   // Topic|Place divider in each non-leave row
   rowRects.forEach((r) => {
     if (!r.isLeave) {
-      slide.addShape(pptx.ShapeType.line, {
-        x: pxToIn(xPlace),
-        y: pxToIn(r.y),
-        w: 0,
-        h: pxToIn(r.h),
-        line: { color: borderCol.color, width: borderPt }
-      });
+      addVLineRect(slide, pptx, pxToIn(xPlace), pxToIn(r.y), pxToIn(r.h), borderCol.color, borderCol.transparency, borderPt);
     }
   });
 
-  // Outer table border frame
-  slide.addShape(pptx.ShapeType.rect, {
-    x: pxToIn(tableX),
-    y: pxToIn(tableY),
-    w: pxToIn(tableW),
-    h: pxToIn(tableH),
-    fill: { type: 'none' },
-    line: { color: borderCol.color, width: borderPt }
-  });
+  // Outer table border frame: 4 thin filled rectangles (same edges, same
+  // width) instead of one bordered rect, so no edge can rotate or drop out
+  // in Canva's PPTX importer.
+  addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(tableY), pxToIn(tableW), borderCol.color, borderCol.transparency, borderPt);
+  addHLineRect(slide, pptx, pxToIn(tableX), pxToIn(tableY + tableH), pxToIn(tableW), borderCol.color, borderCol.transparency, borderPt);
+  addVLineRect(slide, pptx, pxToIn(tableX), pxToIn(tableY), pxToIn(tableH), borderCol.color, borderCol.transparency, borderPt);
+  addVLineRect(slide, pptx, pxToIn(tableX + tableW), pxToIn(tableY), pxToIn(tableH), borderCol.color, borderCol.transparency, borderPt);
 
   // ---------------------------------------------------------------------------
   // 5. FOOTER SECTION
   // ---------------------------------------------------------------------------
   const footerSt = ts.footerText || {};
   const footerCol = parseCssColor(footerSt.color || '#ffffff', 'FFFFFF');
-  const footerFont = footerSt.fontFamily || 'Grand Hotel';
+  const footerFont = canvaFont(footerSt.fontFamily || 'Grand Hotel');
   const footerPt = pxToPt(footerSt.size || 48);
   const footerBold = (footerSt.weight || 400) >= 600;
 

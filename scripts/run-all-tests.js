@@ -26,7 +26,7 @@ async function startPreviewServer() {
   }
 
   console.log('Starting preview server on port 4173...');
-  const proc = spawn('npm.cmd', ['run', 'preview', '--', '--port', '4173'], {
+  const proc = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'preview', '--', '--port', '4173'], {
     shell: true,
     stdio: 'ignore'
   });
@@ -49,6 +49,7 @@ async function main() {
 
   const testFiles = [
     'test-canva-export.js',
+    'test-ahmed-hussein-review.js',
     'test-phase13.js',
     'test-export-project-file.js',
     'test-validator-engine.js',
@@ -72,7 +73,8 @@ async function main() {
     'test-export-customization.js',
     'test-print-view.js',
     'test-print.js',
-    'test-render.js'
+    'test-render.js',
+    'audit-clickthrough.js' // full UI click-through audit (desktop + mobile); ~3-4 min
   ];
 
   const results = [];
@@ -87,10 +89,14 @@ async function main() {
 
     process.stdout.write(`Running ${file}... `);
     const start = Date.now();
+    // The click-through audit drives real exports in a browser (~3-4 min
+    // standalone, longer when the machine is loaded after 26 suites);
+    // every other script finishes well inside the default 120s.
+    const scriptTimeout = file === 'audit-clickthrough.js' ? 600000 : 120000;
     const result = spawnSync('node', [fullPath], {
       encoding: 'utf8',
       env: process.env,
-      timeout: 120000
+      timeout: scriptTimeout
     });
     const duration = ((Date.now() - start) / 1000).toFixed(2);
 
